@@ -21,3 +21,16 @@ Typlr vendors src/core/watcher.ts under its historical core/watcher import and
 compiles it with its own TypeScript settings.
 
 Run `npm ci` and `npm test` to compile the module and run its tests.
+
+## Geometry
+
+`palka/geometry` exports Point, Line, Rectangle, Circle and Matrix. Circle accepts
+independent horizontal and vertical radii. Applications choose how to render
+these values or convert them into editable paths.
+
+```js
+import { Point, Rectangle } from 'palka/geometry'
+
+const bounds = new Rectangle(0, 0, 120, 80)
+const distance = bounds.a_b.distance(new Point(40, 10)) // 10
+```

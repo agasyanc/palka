@@ -3,11 +3,21 @@
   "version": "1.0.0",
   "license": "ISC",
   "type": "module",
-  "files": ["dist/events.js", "dist/events.d.ts", "dist/watcher.js", "dist/watcher.d.ts"],
+  "files": [
+    "dist/events.js",
+    "dist/events.d.ts",
+    "dist/watcher.js",
+    "dist/watcher.d.ts",
+    "dist/geometry"
+  ],
   "exports": {
     "./events": {
       "types": "./dist/events.d.ts",
       "import": "./dist/events.js"
+    },
+    "./geometry": {
+      "types": "./dist/geometry/index.d.ts",
+      "import": "./dist/geometry/index.js"
     }
   },
   "scripts": {

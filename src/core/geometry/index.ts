@@ -1,0 +1,6 @@
+export { default as Point } from './point.js'
+export { default as Line } from './line.js'
+export { default as Rectangle } from './rectangle.js'
+export { default as Circle } from './circle.js'
+export { default as Matrix } from './matrix.js'
+export type { MatrixData } from './matrix.js'
