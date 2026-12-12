@@ -39,3 +39,22 @@ test('batch delivers pending events and resumes after an exception', () => {
   events.fire('update', 2)
   assert.deepEqual(seen, [1, 2])
 })
+
+test('inner preserved events keep their order between coalesced outer events', () => {
+  const events = new Watcher()
+  const seen = []
+  events.watch('add', value => seen.push(value))
+
+  events.batch(() => {
+    events.fire('add', 'before')
+    Watcher.batch([events], () => {
+      events.fire('add', 'a')
+      events.fire('add', 'b')
+    }, ['add'])
+    events.fire('add', 'after')
+    events.fire('add', 'latest')
+    assert.deepEqual(seen, [])
+  })
+
+  assert.deepEqual(seen, ['before', 'a', 'b', 'latest'])
+})

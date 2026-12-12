@@ -16,6 +16,7 @@ export default class Watcher{
   private _handlers: Map<string, Set<WatchHandler>> = new Map();
   private _suspend_depth: number = 0;
   private _suspended_events: SuspendedEvent[] = [];
+  private _coalescible = new Map<string, SuspendedEvent>();
   private _preserved_events = new Map<string, number>();
 
   /**
@@ -43,10 +44,17 @@ export default class Watcher{
    */
   fire(event: string, ...args: any[]){
     if (this._suspend_depth > 0) {
-      // Delivered once on resume, with the latest arguments
-      const queued = this._preserved_events.has(event) ? undefined : this._suspended_events.find(e => e.event === event);
-      if (queued) queued.args = args;
-      else this._suspended_events.push({ event, args });
+      // A preserved occurrence ends the run of mergeable occurrences of this name.
+      const preserve = this._preserved_events.has(event);
+      if (preserve) this._coalescible.delete(event);
+      const queued = this._coalescible.get(event);
+      if (queued) {
+        queued.args = args;
+      } else {
+        const entry = { event, args };
+        this._suspended_events.push(entry);
+        if (!preserve) this._coalescible.set(event, entry);
+      }
       return;
     }
 
@@ -77,6 +85,7 @@ export default class Watcher{
     if (this._suspend_depth > 0) return;
     const events = this._suspended_events;
     this._suspended_events = [];
+    this._coalescible.clear();
     for (const { event, args } of events) {
       this.fire(event, ...args);
     }
