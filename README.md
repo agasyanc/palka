@@ -17,10 +17,21 @@ no shared superclass. Each view manages its own subscription. Callbacks run
 synchronously in subscription order. A batch coalesces repeated events, and
 membership events can preserve individual payloads.
 
-Typlr vendors src/core/watcher.ts under its historical core/watcher import and
-compiles it with its own TypeScript settings.
+Run `npm ci` and `npm test` to build and test both public entry points.
+The build emits standalone ES modules and TypeScript declarations in
+`dist/types`. For a browser app, serve both JavaScript files and map their
+public names before loading the application.
 
-Run `npm ci` and `npm test` to compile the module and run its tests.
+```html
+<script type="importmap">
+{
+  "imports": {
+    "palka/events": "/palka/events.js",
+    "palka/geometry": "/palka/geometry.js"
+  }
+}
+</script>
+```
 
 ## Geometry
 

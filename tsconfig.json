@@ -4,7 +4,8 @@
     "module": "NodeNext",
     "declaration": true,
     "rootDir": "src/core",
-    "outDir": "dist",
+    "emitDeclarationOnly": true,
+    "outDir": "dist/types",
     "strict": true
   },
   "include": ["src/core"]
