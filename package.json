@@ -1,27 +1,21 @@
 {
   "name": "palka",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "test": "npm run build && node --test test/*.test.mjs"
-  },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "devDependencies": {
-    "@types/node": "^22.10.2",
-    "typescript": "^5.7.2",
-    "vite": "^6.0.5"
-  },
+  "type": "module",
+  "files": ["dist/events.js", "dist/events.d.ts", "dist/watcher.js", "dist/watcher.d.ts"],
   "exports": {
-    ".": "./dist/palka.es.js",
     "./events": {
-      "types": "./src/core/events.ts",
-      "import": "./dist/events.mjs"
-    },
-    "./*": "./*"
+      "types": "./dist/events.d.ts",
+      "import": "./dist/events.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
   }
 }

@@ -18,8 +18,6 @@ synchronously in subscription order. A batch coalesces repeated events, and
 membership events can preserve individual payloads.
 
 Typlr vendors src/core/watcher.ts under its historical core/watcher import and
-compiles it with its own TypeScript settings. The existing Palka UI controls
-retain their original typed Watcher API.
+compiles it with its own TypeScript settings.
 
-Use npm ci and npm test to build the UI and standalone events entries and test
-the package import without a browser.
+Run `npm ci` and `npm test` to compile the module and run its tests.
