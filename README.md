@@ -33,6 +33,7 @@ public names before loading the application.
     "palka/selection": "/palka/selection.js",
     "palka/targets": "/palka/targets.js",
     "palka/interaction": "/palka/interaction.js",
+    "palka/transform": "/palka/transform.js",
     "palka/preview": "/palka/preview.js",
     "palka/scene": "/palka/scene.js",
     "palka/registry": "/palka/registry.js",
@@ -155,6 +156,40 @@ the same run, so cancellation must handle partial setup. Commit and cancel
 detach the edit before invoking the callback, even if it throws. Idle updates
 and repeated completion calls do nothing. Call `cancel()` on teardown.
 The edit owns any preview, history and cleanup.
+
+## Transform interactions
+
+`palka/transform` separates input calculation from applying a preview. This
+timeline editor shifts a clip from its initial time on each update.
+
+```js
+import { InteractionController } from 'palka/interaction'
+import { TransformInteraction } from 'palka/transform'
+
+const clip = { time: 12 }
+let start
+class ShiftClip extends TransformInteraction {
+  calculate(pixels) { return Number.isFinite(pixels) ? pixels / 100 : undefined }
+  apply(seconds) { clip.time = start + seconds }
+}
+const drag = new InteractionController()
+drag.begin(new ShiftClip({
+  begin() { start = clip.time },
+  cancel() { clip.time = start },
+  commit() { /* record the final time here if needed */ }
+}))
+drag.update(100)
+drag.update(250) // 14.5 seconds
+drag.cancel() // 12 seconds
+```
+
+In TypeScript extend `TransformInteraction<Input, Value>`. The supplied
+`TransformSession` owns the original state, any preview and optional history.
+Returning `undefined` skips an update. Zero is a valid result. The optional
+`beforeFirstApply` runs once before the first accepted value and `updated`
+runs after each application. Use the controller to cancel failed setup or
+updates. The session's optional `dispose` runs after commit or cancellation,
+including when either throws. A failed commit must handle its own recovery.
 
 ## Interactive transforms
 

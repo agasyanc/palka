@@ -15,6 +15,7 @@
     "dist/selection.js",
     "dist/targets.js",
     "dist/interaction.js",
+    "dist/transform.js",
     "dist/types"
   ],
   "exports": {
@@ -54,6 +55,10 @@
       "types": "./dist/types/interaction.d.ts",
       "import": "./dist/interaction.js"
     },
+    "./transform": {
+      "types": "./dist/types/transform.d.ts",
+      "import": "./dist/transform.js"
+    },
     "./preview": {
       "types": "./dist/types/preview.d.ts",
       "import": "./dist/preview.js"
@@ -64,7 +69,7 @@
     }
   },
   "scripts": {
-    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts preview=src/core/preview.ts selection=src/core/selection.ts targets=src/core/targets.ts interaction=src/core/interaction.ts registry=src/core/registry.ts --external:palka/events --external:palka/registry --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
+    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts preview=src/core/preview.ts selection=src/core/selection.ts targets=src/core/targets.ts interaction=src/core/interaction.ts transform=src/core/transform.ts registry=src/core/registry.ts --external:palka/events --external:palka/registry --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
     "test": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build"
   },
