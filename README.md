@@ -30,6 +30,7 @@ public names before loading the application.
     "palka/geometry": "/palka/geometry.js",
     "palka/color": "/palka/color.js",
     "palka/bezier": "/palka/bezier.js",
+    "palka/selection": "/palka/selection.js",
     "palka/preview": "/palka/preview.js",
     "palka/scene": "/palka/scene.js",
     "palka/registry": "/palka/registry.js",
@@ -51,6 +52,59 @@ import { Point, Rectangle } from 'palka/geometry'
 const bounds = new Rectangle(0, 0, 120, 80)
 const distance = bounds.a_b.distance(new Point(40, 10)) // 10
 ```
+
+## Selection
+
+`palka/selection` loads only `palka/events`. Membership uses object identity.
+Read the frozen `items` array or call `isSelected(item)` for a single lookup.
+Selecting the same members in a different order keeps the original order.
+A change of membership emits `change`. Selected scene nodes forward `update`.
+Each selection owns its subscriptions. Call `clear()` when closing a view.
+
+A diagram editor can keep its own shape records. Here the view subscribes to
+changes and the editor notifies the selection after a geometry edit.
+
+```js
+import { Selection } from 'palka/selection'
+import { Rectangle } from 'palka/geometry'
+
+class DiagramSelection extends Selection {
+  boundsOf(shape) { return shape.rect }
+}
+const a = { rect: new Rectangle(0, 0, 100, 100) }
+const b = { rect: new Rectangle(50, 50, 100, 100) }
+const selected = new DiagramSelection()
+const stop = selected.watch(['change', 'update'], () => console.log(selected.world_bbox))
+selected.select(a)
+selected.select(b, true) // add b
+a.rect.x = -20
+selected.invalidate()
+stop()
+selected.clear()
+```
+
+With a model that publishes its own events, override `watchItem(item)` to
+subscribe, call `this.invalidate()` when it changes and return an unsubscribe
+function. A reactive view can subscribe once and read `items` or `revision`.
+Keep stable object references across renders.
+
+A vector editor may select the unlocked children of a group in one step.
+
+```js
+import { Selection } from 'palka/selection'
+
+class VectorSelection extends Selection {
+  accepts(node) { return !node.locked && super.accepts(node) }
+  expand(node) {
+    return node.children.length ? node.children.filter(child => this.accepts(child)) : [node]
+  }
+}
+```
+
+`expand` also applies to deselection. Override `membersChanged()` for derived
+indexes needed by change listeners. After removing scene nodes, call
+`cleanOrphanedItems(root)` with a root that implements `contains(item)`.
+In TypeScript use `Selection<MyShape>` to specify the application's item type.
 
 ## Interactive transforms
 
