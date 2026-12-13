@@ -17,9 +17,9 @@ no shared superclass. Each view manages its own subscription. Callbacks run
 synchronously in subscription order. A batch coalesces repeated events, and
 membership events can preserve individual payloads.
 
-Run `npm ci` and `npm test` to build and test both public entry points.
-The build emits standalone ES modules and TypeScript declarations in
-`dist/types`. For a browser app, serve both JavaScript files and map their
+Run `npm ci` and `npm test` to build and test the public entry points.
+The build emits ES modules and TypeScript declarations in
+`dist/types`. For a browser app, serve the required JavaScript files and map their
 public names before loading the application.
 
 ```html
@@ -28,6 +28,8 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/color": "/palka/color.js",
+    "palka/bezier": "/palka/bezier.js",
     "palka/history": "/palka/history.js"
   }
 }
@@ -73,3 +75,34 @@ history.redo() // x is 42
 
 Run `node examples/history.mjs` after building to see a drag, undo and redo
 using Point from the geometry module.
+
+## Color
+
+`palka/color` accepts numeric RGB channels, hexadecimal CSS colors and
+rgb()/rgba() strings. HSL uses degrees and saturation and lightness in [0, 1].
+Contrast uses opaque RGB. Composite translucent colors first.
+
+```js
+import { Color, mixColors, contrastRatio } from 'palka/color'
+
+const paper = new Color('#fff')
+const ink = new Color('#0008')
+const visible = mixColors(ink, paper, ink.alpha)
+console.log(visible.toHexString(), contrastRatio(visible, paper))
+```
+
+## Bézier curves
+
+`palka/bezier` uses Point from `palka/geometry`. A BezierSegment has four
+points, with control points p1 and p2 between endpoints p0 and p3.
+The module evaluates and splits cubic curves, computes derivatives, extrema,
+curvature and approximate length and distance, and fits curves to samples.
+
+```js
+import { Point } from 'palka/geometry'
+import { arcSegments, cubicPoint, splitCubic } from 'palka/bezier'
+
+const [quarter] = arcSegments(new Point(), 100, 0, Math.PI / 2)
+const midpoint = cubicPoint(quarter, 0.5)
+const [left, right] = splitCubic(quarter, 0.5)
+```

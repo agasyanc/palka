@@ -6,7 +6,10 @@
     "rootDir": "src/core",
     "emitDeclarationOnly": true,
     "outDir": "dist/types",
-    "paths": { "palka/events": ["./src/core/events.ts"] },
+    "paths": {
+      "palka/events": ["./src/core/events.ts"],
+      "palka/geometry": ["./src/core/geometry/index.ts"]
+    },
     "strict": true
   },
   "include": ["src/core"]
