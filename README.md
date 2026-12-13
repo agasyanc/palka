@@ -70,3 +70,6 @@ drag.commit(history)
 history.undo() // x is 0
 history.redo() // x is 42
 ```
+
+Run `node examples/history.mjs` after building to see a drag, undo and redo
+using Point from the geometry module.
