@@ -1,3 +1,4 @@
+import { Registry } from 'palka/registry'
 import { Watcher } from 'palka/events'
 
 export interface SceneNodeLike {
@@ -6,13 +7,33 @@ export interface SceneNodeLike {
   readonly children: readonly SceneNodeLike[]
 }
 
-/** Depth-first pre-order, including the starting node. */
-export function* traverse(root: SceneNodeLike): IterableIterator<SceneNodeLike> {
-  const stack = [root]
+interface Branch<N> { readonly children: readonly N[] }
+
+export interface Traversal<N> {
+  /** Visit children from last to first, before their parent. */
+  reverse?: boolean
+  /** Exclude this node and its whole subtree. */
+  skip?: (node: N) => boolean
+}
+
+/** Depth first, including root. Reverse order is exactly the reverse of pre-order. */
+export function* traverse<N extends Branch<N>>(root: N, { reverse, skip }: Traversal<N> = {}): IterableIterator<N> {
+  if (skip?.(root)) return
+  const stack = [{ node: root, index: 0 }]
+  if (!reverse) yield root
   while (stack.length) {
-    const node = stack.pop()!
-    yield node
-    for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i])
+    const frame = stack[stack.length - 1]
+    const children = frame.node.children
+    if (frame.index >= children.length) {
+      stack.pop()
+      if (reverse) yield frame.node
+      continue
+    }
+    const child = children[reverse ? children.length - 1 - frame.index : frame.index]
+    frame.index++
+    if (skip?.(child)) continue
+    stack.push({ node: child, index: 0 })
+    if (!reverse) yield child
   }
 }
 
@@ -128,4 +149,46 @@ export abstract class Renderer<Context, Node extends object = SceneNodeLike, Out
 /** The query defines the coordinate system and tolerance. Null means a miss. */
 export abstract class HitTester<Query, Node extends object = SceneNodeLike, Hit = Node> {
   abstract test(query: Query, node: Node): Hit | null
+}
+
+
+/** A scene owns its service registries. The host supplies the root and editing rules. */
+export class Scene<
+  N extends SceneNode & Branch<N> = SceneNode,
+  Root extends N = N,
+  View extends object = Renderer<unknown, N>,
+  Query = unknown
+> extends Watcher {
+  readonly renderers = new Registry<View, N>()
+  readonly hitTesters = new Registry<HitTester<Query, N>, N>()
+  private readonly disconnect: () => void
+
+  constructor(readonly root: Root) {
+    super()
+    this.disconnect = root.watch('update', () => this.fire('update'))
+  }
+
+  add(node: N, silent = false): void { this.root.add(node, silent) }
+  remove(node: N, silent = false): void { this.root.remove(node, silent) }
+
+  find(matches: (node: N) => boolean, options?: Traversal<N>): N | null {
+    for (const node of traverse<N>(this.root, options)) if (matches(node)) return node
+    return null
+  }
+
+  /** Search one level, from front to back. Return the first non-null result. */
+  findChild(parent: N, test: (node: N) => N | null): N | null {
+    const children: readonly N[] = parent.children
+    for (let i = children.length - 1; i >= 0; i--) {
+      const result = test(children[i])
+      if (result !== null) return result
+    }
+    return null
+  }
+
+  dispose(): void {
+    this.disconnect()
+    this.renderers.clear()
+    this.hitTesters.clear()
+  }
 }

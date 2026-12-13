@@ -111,7 +111,7 @@ const [left, right] = splitCubic(quarter, 0.5)
 
 ## Scene nodes and registries
 
-`palka/scene` imports `palka/events`. A SceneNode owns an ordered list of
+`palka/scene` imports `palka/events` and `palka/registry`. A SceneNode owns an ordered list of
 children. Pass a stable string ID when loading a document. New nodes default
 to a UUID in environments with crypto.randomUUID(). The children getter returns
 a read-only snapshot. Use add, insertAt, remove or removeFromParent to change
@@ -164,3 +164,27 @@ release()
 abstract classes from `palka/scene`. The host chooses the context, query,
 traversal order and coordinate system. Output defaults to void. A tester
 returns a hit (the node by default) or null. Both work with plain models.
+
+### Scene
+
+`Scene` from `palka/scene` takes a root node. It forwards root updates,
+delegates add and remove to the root and owns local renderer and tester
+registries. Two scenes can share a root. Call `dispose()` to stop forwarding
+updates and clear that scene's registrations. The tree and services remain
+owned by the caller.
+
+```js
+import { Scene, SceneNode, traverse } from 'palka/scene'
+
+const scene = new Scene(new SceneNode('root'))
+scene.add(new SceneNode('child'))
+const child = scene.find(node => node.id === 'child')
+const front = scene.findChild(scene.root, node => node)
+const order = [...traverse(scene.root, { reverse: true })]
+```
+
+Traversal includes the root. Reverse visits the last child first and the
+parent last. Both `find` and `traverse` accept `skip(node)` to prune a subtree.
+`findChild` tests direct children from last to first until a test returns
+a non-null result. Rendering order, coordinate systems and editing rules
+belong to the host. Map `palka/registry` and `palka/events` for browser imports.
