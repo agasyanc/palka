@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/gizmo": "/palka/gizmo.js",
     "palka/snapping": "/palka/snapping.js",
     "palka/color": "/palka/color.js",
     "palka/bezier": "/palka/bezier.js",
@@ -483,3 +484,25 @@ parent last. Both `find` and `traverse` accept `skip(node)` to prune a subtree.
 `findChild` tests direct children from last to first until a test returns
 a non-null result. Rendering order, coordinate systems and editing rules
 belong to the host. Map `palka/registry`, `palka/geometry` and `palka/events` for browser imports.
+
+## Transform controls
+
+`palka/gizmo` depends on `palka/geometry`. Build a frame when the bounds or
+control layout changes. The renderer and hit tester can share that frame.
+
+```js
+import { TransformGizmo, TransformGizmoHitTester, nearestHandle } from 'palka/gizmo'
+
+const tester = new TransformGizmoHitTester()
+const frame = new TransformGizmo(bounds, { rotateOffset: 8 / zoom })
+const hit = tester.hitTest(frame, pointer, 5 / zoom)
+const stop = nearestHandle(gradientStops, pointer, 6 / zoom)
+```
+
+Bounds, pointer, offset and tolerance use the same coordinate system.
+Treat the frame and returned handles as read-only. Render the positions in
+`corners`, `sides` and `rotations` with any backend. Sides accept hits along
+the full edge. Corners and sides supply a normalized `pivot` for `scaleFromDrag`.
+For a width-only control use `{ corners: false, sides: ['w', 'e'], rotate: false, body: false }`.
+For custom controls, `nearestHandle` accepts objects with a Point-valued
+`position` and returns the original object or null. Earlier entries win ties.
