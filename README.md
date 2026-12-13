@@ -126,6 +126,13 @@ suppress notifications for that operation.
 
 ### Node transforms
 
+Use `node.translate(delta)`, `node.rotate(radians, origin?)` and
+`node.scaleBy(factor, origin?)` for immediate edits. They mark the node dirty
+and emit an update. No history or preview is required. Update the parent
+matrices before supplying world-space displacements or pivots. Rotation
+accounts for reflected parents. Scaling and orbiting use the parent axes.
+Call `root.updateWorldMatrix()` before reading the resulting world coordinates.
+
 Set `position`, `rotation` (radians) and `scale` in parent coordinates. After
 editing those values mark the node's `dirtyTransform` flag and call
 `root.updateWorldMatrix()` once before drawing or picking. Reparenting marks

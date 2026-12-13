@@ -162,3 +162,27 @@ test('singular matrices preserve input coordinates without aliasing them', () =>
   assert.deepEqual(node.world_to_local_rect(rect), rect)
   assert.notEqual(node.world_to_local_rect(rect), rect)
 })
+
+test('immediate transforms compose without a gesture and notify once per change', () => {
+  const parent = new SceneNode(), child = new SceneNode()
+  parent.add(child)
+  parent.position.x = 100
+  parent.scale = new Point(-2, 2)
+  parent.updateWorldMatrix()
+  let updates = 0
+  parent.watch('update', () => updates++)
+  child.translate(new Point(-20, 0))
+  child.rotate(Math.PI / 2, new Point(100, 0))
+  assert.equal(child.rotation, -Math.PI / 2)
+  assert.ok(child.position.distance(new Point(0, -10)) < 1e-9)
+  child.scaleBy(new Point(2, -3), new Point(100, 0))
+  assert.deepEqual(child.scale, new Point(2, -3))
+  assert.equal(child.dirtyTransform, true)
+  parent.updateWorldMatrix()
+  assert.ok(child.local_to_world(Point.zero()).distance(new Point(100, 60)) < 1e-9)
+  child.rotate(0)
+  child.scaleBy(new Point(1, 1))
+  child.translate(Point.zero())
+  assert.equal(updates, 3)
+  assert.equal(child.dirtyTransform, false)
+})
