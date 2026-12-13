@@ -119,3 +119,13 @@ export class SceneNode extends Watcher implements SceneNodeLike {
     this.parent?.remove(this)
   }
 }
+
+/** One node per call. The host owns traversal and supplies the backend context. */
+export abstract class Renderer<Context, Node extends object = SceneNodeLike, Output = void> {
+  abstract render(context: Context, node: Node): Output
+}
+
+/** The query defines the coordinate system and tolerance. Null means a miss. */
+export abstract class HitTester<Query, Node extends object = SceneNodeLike, Hit = Node> {
+  abstract test(query: Query, node: Node): Hit | null
+}

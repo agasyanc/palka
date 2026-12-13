@@ -130,24 +130,37 @@ local to each registry. The release function removes only its own registration.
 The caller manages the lifetime of the services.
 
 ```js
-import { SceneNode, traverse } from 'palka/scene'
+import { SceneNode, traverse, Renderer, HitTester } from 'palka/scene'
 import { Registry } from 'palka/registry'
 
 class Card extends SceneNode {
   title = 'New card'
 }
 
-class CardRenderer {
-  render(card) { return card.title }
+class CardRenderer extends Renderer {
+  render(prefix, card) { return prefix + card.title }
+}
+
+class CardTester extends HitTester {
+  test(id, card) { return id === card.id ? card : null }
 }
 
 const root = new SceneNode('root')
 root.add(new Card('front'))
+const testers = new Registry()
+testers.register(Card, new CardTester())
 const renderers = new Registry()
 const release = renderers.register(Card, new CardRenderer())
 for (const node of traverse(root)) {
   const renderer = renderers.resolve(node)
-  if (renderer) console.log(renderer.render(node))
+  if (renderer && testers.resolve(node)?.test('front', node)) {
+    console.log(renderer.render('Selected ', node))
+  }
 }
 release()
 ```
+
+`Renderer<Context, Node, Output>` and `HitTester<Query, Node, Hit>` are
+abstract classes from `palka/scene`. The host chooses the context, query,
+traversal order and coordinate system. Output defaults to void. A tester
+returns a hit (the node by default) or null. Both work with plain models.
