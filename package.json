@@ -9,6 +9,8 @@
     "dist/history.js",
     "dist/color.js",
     "dist/bezier.js",
+    "dist/registry.js",
+    "dist/scene.js",
     "dist/types"
   ],
   "exports": {
@@ -31,10 +33,18 @@
     "./bezier": {
       "types": "./dist/types/bezier.d.ts",
       "import": "./dist/bezier.js"
+    },
+    "./registry": {
+      "types": "./dist/types/registry.d.ts",
+      "import": "./dist/registry.js"
+    },
+    "./scene": {
+      "types": "./dist/types/scene.d.ts",
+      "import": "./dist/scene.js"
     }
   },
   "scripts": {
-    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts --external:palka/events --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
+    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts registry=src/core/registry.ts --external:palka/events --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
     "test": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build"
   },
