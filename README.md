@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/camera": "/palka/camera.js",
     "palka/tools": "/palka/tools.js",
     "palka/gizmo": "/palka/gizmo.js",
     "palka/snapping": "/palka/snapping.js",
@@ -557,3 +558,29 @@ the new and previous tools, either of which may be null. Removing the active
 tool restores a held predecessor or falls back to the first available tool.
 Temporary releases are idempotent and can unwind out of order. An explicit
 choice supersedes pending releases, including a click on the held tool itself.
+
+## Camera
+
+`palka/camera` uses `palka/events` and `palka/geometry`. Give each view its own
+camera. Screen coordinates are local to the view. Apply device pixel scaling
+in the renderer. The camera has no DOM, storage or scene dependencies.
+
+```js
+import { Camera } from 'palka/camera'
+import { Point, Rectangle } from 'palka/geometry'
+
+const camera = new Camera({ minZoom: 0.01, maxZoom: 50 })
+const stop = camera.watch('change', (view, previousZoom, previousPan) => redraw(view))
+camera.fit(bounds, new Rectangle(0, 0, 800, 600), { padding: 24 })
+camera.zoomAt(new Point(120, 80), 1.25)
+camera.panBy(new Point(10, 0))
+const world = camera.toWorld(120, 80)
+const screen = camera.toScreen(world.x, world.y)
+const visible = camera.visibleRect(800, 600)
+stop()
+```
+
+Use `set(zoom, pan)` to restore a view in one change. Pan is a frozen snapshot.
+`place(world, screen, zoom)` positions a world point at a screen point after
+clamping zoom. The default limits are 1e-6 and 1e6. A zero extent does not
+constrain fit. Pass `maxZoom` to fit to limit enlargement for a single call.
