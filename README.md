@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/dom": "/palka/dom.js",
     "palka/input": "/palka/input.js",
     "palka/camera": "/palka/camera.js",
     "palka/tools": "/palka/tools.js",
@@ -656,3 +657,61 @@ A move is `ignored` without a matching press, or `pending` until the distance
 exceeds the threshold (default 0). Check `owns(id)` before changing UI state.
 Use `cancel(id)` for a device cancellation and `cancel()` for focus loss.
 The adapter owns capture and decides whether to commit or revert edits.
+
+## Browser input
+
+`palka/dom` depends on `palka/input`. Attach to a canvas (2D or WebGL), an SVG
+root or an HTML surface. The adapter never opens a rendering context.
+
+```js
+import { DomInput } from 'palka/dom'
+
+const input = new DomInput(surface, {
+  toWorld: (x, y) => camera.toWorld(x, y),
+  accept: event => event.button === 0,
+  pointerdown: event => editor.begin(event),
+  pointerdrag: event => editor.update(event),
+  pointerup: event => editor.commit(event),
+  pointercancel: reason => editor.cancel(reason),
+  wheel(event, native) {
+    native.preventDefault()
+    editor.scroll(event.deltaX, event.deltaY, native.deltaMode)
+  }
+})
+input.attach()
+input.dispose()
+```
+
+All handlers are optional. The first accepted press owns capture until release
+or cancellation. The default filter accepts button 0. Hover-only bindings do
+not capture. Set `dragThreshold` in logical pixels. `pointerstartdrag` runs once
+before the first `pointerdrag`. Read `input.pointer` for current gesture state.
+`cancel()` ends a gesture. `dispose()` also removes listeners. Calls to
+`attach(signal?)` and `dispose()` are idempotent and can be paired repeatedly.
+
+Handlers receive plain data and the native event separately. The host chooses
+browser defaults, touch-action, focus and keyboard shortcuts. Wheel deltas
+retain native units. `dblclick` and `contextmenu` are opt-in. Keyboard adapters
+can use `makeInputEvent('keydown', event, surface, options)` without layout.
+
+`screenX/Y` are CSS pixels from the surface's bounding box. Default world
+coordinates equal screen coordinates. For SVG viewBox, nested transforms or
+CSS transforms use the third argument of `toWorld(x, y, event)` to map client
+coordinates directly. Use one inverse transform, including the camera if
+already applied. For example, with a mounted, invertible SVG group:
+
+```js
+const input = new DomInput(svg, {
+  toWorld(x, y, event) {
+    return new DOMPoint(event.clientX, event.clientY)
+      .matrixTransform(group.getScreenCTM().inverse())
+  },
+  resolveTarget: event => nodes.get(event.target.closest('[data-id]')?.dataset.id),
+  pointerdown: event => select(event.target)
+})
+```
+
+Capture redirects subsequent events to the surface. For picking during a drag
+use geometric hit testing or the initial target on `input.pointer.start`.
+Pass `modifiers` as a snapshot or a function of the native event to override
+the default Control primary key.
