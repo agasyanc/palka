@@ -97,3 +97,24 @@ test('group and weight limits retain the most recent entry', () => {
   history.undo()
   assert.equal(history.canUndo, false)
 })
+
+test('initial snapshots are shared only for the current transaction and target', () => {
+  const tx = new Transaction(), history = new History()
+  const a = counter(), b = counter()
+  tx.begin([a])
+  const initial = tx.initialSnapshot(a)
+  assert.equal(tx.initialSnapshot(b), undefined)
+  a.value = 7
+  assert.equal(tx.initialSnapshot(a), initial)
+  assert.deepEqual(initial.values, [0])
+  tx.begin([a])
+  assert.deepEqual(tx.initialSnapshot(a).values, [7])
+  a.value = 8
+  tx.commit(history)
+  assert.equal(tx.initialSnapshot(a), undefined)
+  history.undo()
+  assert.equal(a.value, 7)
+  tx.begin([b])
+  tx.cancel()
+  assert.equal(tx.initialSnapshot(b), undefined)
+})

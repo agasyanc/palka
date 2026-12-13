@@ -70,6 +70,11 @@ export class Transaction {
         }
     }
 
+    // Borrowed from history. Callers must treat nested values as immutable too.
+    initialSnapshot<S>(target: Snapshotable<S>): Readonly<S> | undefined {
+        return this.before.get(target) as Readonly<S> | undefined
+    }
+
     protected change(before: Snapshots, after: Snapshots): Command {
         return new ChangeCommand(before, after)
     }

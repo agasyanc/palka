@@ -57,6 +57,10 @@ const distance = bounds.a_b.distance(new Point(40, 10)) // 10
 Use `execute` for a new command and `record` for an edit already applied.
 Transactions take detached snapshots of plain data. Pass a custom equality
 function to Transaction for other snapshot formats.
+During an edit, `transaction.initialSnapshot(target)` returns the snapshot
+taken by `begin` or `undefined` for an untracked target. Treat it and all
+nested values as read-only. Undo uses the same data after commit.
+The lookup is cleared when the transaction ends or starts again.
 
 ```js
 import { History, Transaction } from 'palka/history'
