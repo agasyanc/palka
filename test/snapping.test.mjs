@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { snapValue, snapAngle } from 'palka/snapping'
-import { Point, Rectangle, scaleFromDrag } from 'palka/geometry'
+import { Point, Rectangle, scaleFromDrag, snapDirection, SnapResolver } from 'palka/geometry'
 
 test('nearest stop wins in overlapping zones, ties preserve caller order', () => {
   const stops = Object.freeze([1, 0, -1])
@@ -51,4 +51,65 @@ test('zero span and tiny boxes keep stable axes even when snap zones overlap', (
   assert.deepEqual(drag(0.1), new Point(1, 1))
   assert.deepEqual(drag(1), new Point(0, 1))
   assert.deepEqual(drag(3.9), new Point(-1, 1))
+})
+
+test('direction snaps in radians, preserving length and the input vector', () => {
+  const input = Object.freeze(new Point(3, -4))
+  const snapped = snapDirection(input, Math.PI / 4)
+  assert.ok(Math.abs(snapped.angle() + Math.PI / 4) < 1e-12)
+  assert.equal(snapped.length(), 5)
+  assert.deepEqual(snapDirection(input, 0), input)
+  assert.deepEqual(snapDirection(Point.zero(), Math.PI), Point.zero())
+})
+
+test('one translation can align different sources on each axis', () => {
+  const snap = new SnapResolver()
+  const a = new Point(5, 15), b = new Point(100, 100)
+  snap.addPoint(new Point(12, 300), 'corner')
+  snap.addY(110, 'baseline')
+  const result = snap.snapDelta([a, b], Object.freeze(new Point(6, 8)), 3)
+  assert.deepEqual(result.delta, new Point(7, 10))
+  assert.equal(result.x.source, a)
+  assert.equal(result.x.data, 'corner')
+  assert.equal(result.y.source, b)
+  assert.equal(result.y.data, 'baseline')
+  assert.deepEqual(result.y.target, new Point(106, 110))
+})
+
+test('ties use perpendicular distance then insertion order, with a strict tolerance', () => {
+  const snap = new SnapResolver()
+  const p = new Point(4, 8)
+  assert.deepEqual(snap.snapPoint(p, 10).point, p)
+  snap.addX(new Point(3, 100))
+  snap.addX(new Point(5, 10), 'near')
+  snap.addX(new Point(3, 6), 'later')
+  assert.equal(snap.snapPoint(p, 2).x.data, 'near')
+  assert.deepEqual(snap.snapPoint(p, 1).point, p)
+  assert.deepEqual(snap.snapDelta([], p, 2).delta, p)
+})
+
+test('lines project beyond the given vector and can belong to a single source', () => {
+  const snap = new SnapResolver()
+  const p = new Point(130, 128)
+  snap.addLine(p, Point.zero())
+  snap.addLine(Point.zero(), new Point(2, 2), 'edge', p)
+  assert.deepEqual(snap.snapPoint(p.copy(), 6).point, p)
+  const { point, line } = snap.snapPoint(p, 6)
+  assert.equal(line.data, 'edge')
+  assert.ok(point.distance(new Point(129, 129)) < 1e-10)
+  assert.deepEqual(snap.snapPoint(p, 1).point, p)
+})
+
+test('a later axis match cannot retain half a line projection', () => {
+  const snap = new SnapResolver()
+  const a = new Point(10, 12), b = new Point(100, 200)
+  snap.addLine(Point.zero(), new Point(1, 1))
+  assert.ok(snap.snapPoint(a, 6).line)
+  snap.addX(101)
+  for (const sources of [[a, b], [b, a]]) {
+    const result = snap.snapDelta(sources, Point.zero(), 6)
+    assert.deepEqual(result.delta, new Point(1, 0))
+    assert.equal(result.line, undefined)
+    assert.equal(result.y, undefined)
+  }
 })

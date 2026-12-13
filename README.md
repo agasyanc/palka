@@ -93,6 +93,34 @@ half spans. A positive tolerance enables scale snapping to factors
 `[0, -1, 1]` by default. Supply a distance in drawing units, for example
 `6 / zoom` for six screen pixels.
 
+### Direction and alignment
+
+```js
+import { Point, SnapResolver, snapDirection } from 'palka/geometry'
+
+const snap = new SnapResolver()
+snap.addPoint(new Point(100, 200), 'corner')
+snap.addY(0, 'baseline')
+snap.addLine(Point.zero(), new Point(1, 1), 'diagonal')
+
+const { point } = snap.snapPoint(new Point(98, 201), 6)
+const drag = snapDirection(new Point(9, 10), Math.PI / 4)
+const { delta, x, y, line } = snap.snapDelta([point], drag, 6)
+```
+
+Use radians for direction and the same coordinate system for all positions,
+deltas and tolerances. Keep registered points fixed while reusing the resolver.
+Pass the original sources and total drag on each update. Each axis aligns
+independently, even across different sources. Use `addX` or `addY` with a
+number for a guide or a Point for one-axis alignment with a reference point.
+Equal gaps favor the nearer perpendicular reference, then insertion order.
+
+An infinite line wins both axes if its projection is strictly closer than
+either axis match. Pass a source Point as the fourth argument to `addLine`
+to limit it to that instance. Matches expose `source`, `target` and optional
+caller `data`. A line match also includes its origin and unit direction.
+Only distances strictly below tolerance qualify.
+
 ## Selection
 
 `palka/selection` loads only `palka/events`. Membership uses object identity.
