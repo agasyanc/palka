@@ -97,3 +97,18 @@ test('hover-only listeners do not capture or suppress scrolling', () => {
   assert.equal(captured.size, 0)
   assert.deepEqual(events, [10, 3])
 })
+
+test('a consumed click can be tracked without requesting capture', () => {
+  const calls = []
+  const { input, send, captured, view } = setup({
+    capture: () => false,
+    pointerdown: i => calls.push(i.type), pointerup: i => calls.push(i.type)
+  })
+  input.attach()
+  send('pointerdown')
+  assert.equal(input.pointer.active, true)
+  assert.equal(captured.size, 0)
+  send('pointerup', {}, view)
+  assert.deepEqual(calls, ['pointerdown', 'pointerup'])
+  assert.equal(input.pointer.active, false)
+})

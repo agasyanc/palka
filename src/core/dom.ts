@@ -44,6 +44,7 @@ export function makeInputEvent<T = unknown>(
 export interface DomInputOptions<T = unknown> extends InputMapping<T> {
   dragThreshold?: number
   accept?(input: InputEvent<T>, event: PointerEvent): boolean
+  capture?(input: InputEvent<T>, event: PointerEvent): boolean
   pointerdown?: Handler<T, PointerEvent>
   pointermove?: Handler<T, PointerEvent>
   pointerstartdrag?: Handler<T, PointerEvent>
@@ -110,7 +111,7 @@ export class DomInput<T = unknown> {
     if (options.accept ? !options.accept(input, e) : e.button !== 0) return
     if (!this.lifecycle || !tracker.down(input)) return
     try {
-      surface.setPointerCapture(e.pointerId)
+      if (options.capture?.(input, e) !== false) surface.setPointerCapture(e.pointerId)
       options.pointerdown?.(input, e)
     } catch (error) {
       if (tracker.start === input) this.cancel('error')

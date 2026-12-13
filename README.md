@@ -683,7 +683,9 @@ input.dispose()
 ```
 
 All handlers are optional. The first accepted press owns capture until release
-or cancellation. The default filter accepts button 0. Hover-only bindings do
+or cancellation. The default filter accepts button 0. Return false from
+`capture(input, event)` to track a press without requesting capture, for example
+when dismissing a menu. Hover-only bindings do
 not capture. Set `dragThreshold` in logical pixels. `pointerstartdrag` runs once
 before the first `pointerdrag`. Read `input.pointer` for current gesture state.
 `cancel()` ends a gesture. `dispose()` also removes listeners. Calls to
