@@ -32,6 +32,7 @@ public names before loading the application.
     "palka/bezier": "/palka/bezier.js",
     "palka/selection": "/palka/selection.js",
     "palka/targets": "/palka/targets.js",
+    "palka/interaction": "/palka/interaction.js",
     "palka/preview": "/palka/preview.js",
     "palka/scene": "/palka/scene.js",
     "palka/registry": "/palka/registry.js",
@@ -126,6 +127,34 @@ during the gesture. Both arrays preserve first occurrence using Set equality.
 An optional second callback follows dependencies of affected items transitively.
 Cycles are safe when callbacks return stable identities. A raster editor can use
 `TargetResolver<BrushStroke, Tile>` with a callback returning touched tiles.
+
+## Interactions
+
+A controller manages one synchronous edit at a time. Use a separate controller
+for each independent input stream. A slider can send numbers, a pen can send
+pressure samples, and a timeline can send timestamps. The module has no imports.
+
+```js
+import { InteractionController } from 'palka/interaction'
+
+const edits = new InteractionController()
+const original = layer.opacity
+edits.begin({
+  update(value) { layer.opacity = value },
+  commit() { saveOpacity(layer.opacity) },
+  cancel() { layer.opacity = original }
+})
+edits.update(0.5)
+edits.commit()
+```
+
+In TypeScript implement `Interaction<T>` and create an `InteractionController<T>`.
+The optional `begin()` hook runs after the controller accepts the edit.
+Starting another edit while active throws. A failed begin or update cancels
+the same run, so cancellation must handle partial setup. Commit and cancel
+detach the edit before invoking the callback, even if it throws. Idle updates
+and repeated completion calls do nothing. Call `cancel()` on teardown.
+The edit owns any preview, history and cleanup.
 
 ## Interactive transforms
 
