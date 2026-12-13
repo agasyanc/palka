@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Point, Rectangle } from 'palka/geometry'
-import { nearestHandle, TransformGizmo, TransformGizmoHitTester } from 'palka/gizmo'
+import { GizmoGroup, nearestHandle, TransformGizmo, TransformGizmoHitTester } from 'palka/gizmo'
 
 const tester = new TransformGizmoHitTester()
 const bounds = new Rectangle(10, 20, 100, 60)
@@ -51,4 +51,30 @@ test('a line or point gives the body priority over coincident grips', () => {
     assert.equal(hit(12, 22, target).type, 'body')
     assert.equal(hit(100, 20, target), null)
   }
+})
+
+test('groups return the first hit and skip later controls and conditions', () => {
+  const calls = []
+  const query = { time: 23 }
+  const group = new GizmoGroup([
+    { hitTest(q) { calls.push(q); return null } },
+    { hitTest(q) { calls.push(q); return 0 } },
+    { enabled: () => assert.fail('unexpected gate'), gizmo: frame },
+    { hitTest: () => assert.fail('unexpected test') }
+  ])
+  assert.equal(group.hitTest(query), 0)
+  assert.deepEqual(calls, [query, query])
+  assert.equal(new GizmoGroup([]).hitTest(query), null)
+})
+
+test('nested groups share the live query and accept a frame directly', () => {
+  const query = { point: bounds.a, tolerance: 4, zoom: 1 }
+  const handles = new GizmoGroup([{ gizmo: frame, enabled: q => q.zoom >= 1 }])
+  const group = new GizmoGroup([handles, { hitTest: () => 'fallback' }])
+  assert.equal(group.hitTest(query), frame.corners[0])
+  query.zoom = 0.5
+  assert.equal(group.hitTest(query), 'fallback')
+  query.zoom = 2
+  query.point = new Point(-100, -100)
+  assert.equal(group.hitTest(query), 'fallback')
 })

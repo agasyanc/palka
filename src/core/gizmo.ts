@@ -1,5 +1,40 @@
 import { Line, Point, type Rectangle } from 'palka/geometry'
 
+/** Point and tolerance use the same coordinates as the controls. */
+export interface GizmoQuery {
+  point: Point
+  tolerance: number
+  zoom: number
+}
+
+export interface Gizmo<Query, Hit> {
+  hitTest(query: Query): Hit | null
+}
+
+type Entry<Query, Hit> = Gizmo<Query, Hit> | {
+  gizmo: Gizmo<Query, Hit>
+  enabled: (query: Query) => boolean
+}
+
+/** Caller order defines priority. Gates affect picking only, never drawing. */
+export class GizmoGroup<Query, Hit> implements Gizmo<Query, Hit> {
+  constructor(private readonly entries: readonly Entry<Query, Hit>[]) {}
+
+  hitTest(query: Query): Hit | null {
+    for (const entry of this.entries) {
+      let gizmo: Gizmo<Query, Hit>
+      if ('hitTest' in entry) gizmo = entry
+      else {
+        if (!entry.enabled(query)) continue
+        gizmo = entry.gizmo
+      }
+      const hit = gizmo.hitTest(query)
+      if (hit !== null) return hit
+    }
+    return null
+  }
+}
+
 /** Inclusive radius. Equal distances keep the first candidate in caller order. */
 export function nearestHandle<H extends { position: Point }>(
   handles: readonly H[], point: Point, radius: number
@@ -38,7 +73,7 @@ function enabled<A extends string>(axes: boolean | readonly A[] | undefined, axi
 }
 
 /** A snapshot of an axis-aligned frame. Grips use the opposite magnet for scaleFromDrag. */
-export class TransformGizmo {
+export class TransformGizmo implements Gizmo<GizmoQuery, TransformHit> {
   readonly bounds: Rectangle
   readonly corners: readonly Grip[]
   readonly sides: readonly Edge[]
@@ -79,6 +114,10 @@ export class TransformGizmo {
     this.sides = sides
     this.rotations = rotations
   }
+
+  hitTest({ point, tolerance }: GizmoQuery): TransformHit | null {
+    return defaultTester.hitTest(this, point, tolerance)
+  }
 }
 
 export class TransformGizmoHitTester {
@@ -94,3 +133,5 @@ export class TransformGizmoHitTester {
     return frame.body && bounds.contains(point) ? { type: 'body', axis: 'center' } : null
   }
 }
+
+const defaultTester = new TransformGizmoHitTester()

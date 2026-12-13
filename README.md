@@ -506,3 +506,24 @@ the full edge. Corners and sides supply a normalized `pivot` for `scaleFromDrag`
 For a width-only control use `{ corners: false, sides: ['w', 'e'], rotate: false, body: false }`.
 For custom controls, `nearestHandle` accepts objects with a Point-valued
 `position` and returns the original object or null. Earlier entries win ties.
+
+### Combining controls
+
+A `Gizmo<Query, Hit>` implements `hitTest(query)` and returns a hit or
+`null`. The standard 2D `GizmoQuery` contains `point`, `tolerance` and
+`zoom`. Custom queries can use other coordinates, such as a timeline or ray.
+
+```ts
+import { GizmoGroup, TransformGizmo, type GizmoQuery, type TransformHit } from 'palka/gizmo'
+
+type Query = GizmoQuery & { locked: boolean }
+const controls = new GizmoGroup<Query, TransformHit | 'origin'>([
+  { hitTest: q => q.point.distance(origin) <= q.tolerance ? 'origin' : null },
+  { gizmo: new TransformGizmo(bounds), enabled: q => !q.locked }
+])
+const hit = controls.hitTest({ point, tolerance: 5 / zoom, zoom, locked })
+```
+
+Groups can contain other groups. Entries are checked in order until the
+first non-null hit. Predicates run on each query that reaches their entry.
+The caller owns the controls and chooses their drawing order independently.
