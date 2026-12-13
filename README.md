@@ -127,6 +127,9 @@ suppress notifications for that operation.
 `palka/registry` resolves a service by walking the object's prototype chain.
 The nearest registration wins. A miss returns undefined. Registrations are
 local to each registry. The release function removes only its own registration.
+Use `registerDefault(type, service)` for a built-in service. At each prototype,
+an explicit registration takes precedence over its default. Releasing it or
+calling `unregister(type)` reveals that default again. `clear()` removes both.
 The caller manages the lifetime of the services.
 
 ```js
