@@ -56,3 +56,5 @@ export interface InputEvent<Target = unknown> {
   code?: string
   repeat?: boolean
 }
+
+export { PointerTracker, type PointerSample, type PointerMove } from './pointer_tracker.js'

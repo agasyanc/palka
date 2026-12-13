@@ -626,3 +626,33 @@ Screen coordinates start at the view origin, in the same units as Camera.
 Keyboard adapters can use zero coordinates. Pass optional device fields directly
 and extend the interface for application-specific data. Tools can consume the
 same events from a browser, a native adapter or a test.
+
+### Pointer gestures
+
+`PointerTracker` from `palka/input` tracks one press at a time. Use one per
+view for exclusive gestures, or one per contact for independent gestures.
+Samples have local `screenX` and `screenY` and an optional `pointerId` (default
+0). The tracker retains the first and latest samples by reference until the
+gesture ends. Supply a fresh sample for each move.
+
+```js
+import { PointerTracker } from 'palka/input'
+
+const pointer = new PointerTracker({ dragThreshold: 3 })
+function down(input) {
+  if (pointer.down(input)) tool.press(input)
+}
+function move(input) {
+  const phase = pointer.move(input)
+  if (phase === 'start') tool.beginDrag(pointer.start)
+  if (phase === 'start' || phase === 'drag') tool.drag(input)
+}
+function up(input) {
+  if (pointer.up(input.pointerId ?? 0)) tool.release(input)
+}
+```
+
+A move is `ignored` without a matching press, or `pending` until the distance
+exceeds the threshold (default 0). Check `owns(id)` before changing UI state.
+Use `cancel(id)` for a device cancellation and `cancel()` for focus loss.
+The adapter owns capture and decides whether to commit or revert edits.
