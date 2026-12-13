@@ -121,6 +121,13 @@ to limit it to that instance. Matches expose `source`, `target` and optional
 caller `data`. A line match also includes its origin and unit direction.
 Only distances strictly below tolerance qualify.
 
+Reuse a resolver while dragging. Large target sets build sorted indexes lazily
+as queries accumulate. Call `snap.prepare()` to sort ahead of time. Adding a
+target invalidates only the affected axes. Pass temporary reference points as
+the fourth argument to `snapDelta`, e.g. `{ x: mirrorX, y: mirrorY }`. These
+apply to one query without changing the registered targets or their indexes.
+Create a new resolver when the fixed geometry changes.
+
 ## Selection
 
 `palka/selection` loads only `palka/events`. Membership uses object identity.

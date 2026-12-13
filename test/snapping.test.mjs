@@ -113,3 +113,55 @@ test('a later axis match cannot retain half a line projection', () => {
     assert.equal(result.y, undefined)
   }
 })
+
+test('prepared searches agree with linear searches on unsorted, repeated and near-tied coordinates', () => {
+  const sources = [new Point(-1, 0), new Point(2, 1)]
+  const snap = new SnapResolver()
+  // Keep the set below the automatic indexing threshold for the reference run.
+  for (let i = 0; i < 96; i++) {
+    snap.addPoint(new Point((37 * i) % 29, (19 * i) % 11), i)
+  }
+  snap.addX(4 + 0.9e-9)
+  snap.addX(4 + 1.8e-9)
+  snap.addLine(Point.zero(), new Point(2, 1))
+  const run = () => Array.from({ length: 240 }, (_, i) =>
+    snap.snapDelta(sources, new Point(i / 5 - 8, i % 17 - 2), i % 3 + 0.5))
+  const expected = run()
+  snap.prepare()
+  snap.prepare()
+  assert.deepEqual(run(), expected)
+})
+
+test('indexes preserve tie order, strict boundaries, independent additions and temporary axes', () => {
+  const snap = new SnapResolver()
+  const origin = Point.zero()
+  snap.prepare()
+  snap.addX(2, 'first')
+  snap.addX(-2, 'second')
+  snap.addY(-4, 'old')
+  snap.prepare()
+  assert.equal(snap.snapPoint(origin, 2).x, undefined)
+  assert.equal(snap.snapPoint(origin, 5).x.data, 'first')
+  const result = snap.snapDelta([origin], origin, 5, { x: new Point(1, 80), y: new Point(10, -1) })
+  assert.deepEqual(result.delta, new Point(1, -1))
+  assert.deepEqual(snap.snapPoint(origin, 5).point, new Point(2, -4))
+  snap.addY(3, 'new')
+  assert.deepEqual(snap.snapPoint(origin, 5).point, new Point(2, 3))
+  snap.addPoint(new Point(1, 1))
+  snap.prepare()
+  assert.deepEqual(snap.snapPoint(origin, 5).point, new Point(1, 1))
+})
+
+test('repeated single queries and large groups see the same targets after lazy indexing', () => {
+  const snap = new SnapResolver()
+  for (let i = 0; i < 500; i++) snap.addPoint(new Point(2 * i, 500 - i), i)
+  const p = new Point(19, 490)
+  const before = snap.snapPoint(p, 3)
+  for (let i = 0; i < 64; i++) assert.deepEqual(snap.snapPoint(p, 3), before)
+  snap.addX(19, 'later')
+  assert.equal(snap.snapDelta([p, new Point(20, 490)], Point.zero(), 3).x.data, 10)
+  const group = Array.from({ length: 100 }, (_, i) => new Point(19 + 2 * i, 490))
+  const result = snap.snapDelta(group, Point.zero(), 3)
+  assert.equal(result.x.data, 'later')
+  assert.equal(result.y.data, 10)
+})
