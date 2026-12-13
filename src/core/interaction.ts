@@ -43,3 +43,21 @@ export class InteractionController<T> {
     interaction?.[action]()
   }
 }
+
+/** Pass distance from the press in the same units as the threshold. */
+export class DragThreshold {
+  private crossed = false
+
+  constructor(readonly distance: number) {
+    if (!Number.isFinite(distance) || distance < 0) throw new RangeError('Expected a finite non-negative drag threshold')
+  }
+
+  get active(): boolean { return this.crossed }
+
+  update(distance: number): boolean {
+    if (distance > this.distance) this.crossed = true
+    return this.crossed
+  }
+
+  reset(): void { this.crossed = false }
+}

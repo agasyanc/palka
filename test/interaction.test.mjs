@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { InteractionController } from 'palka/interaction'
+import { DragThreshold, InteractionController } from 'palka/interaction'
 
 test('one active interaction receives ordered inputs and finishes once', () => {
   const controller = new InteractionController()
@@ -56,4 +56,24 @@ test('a late error in a replaced run leaves the next run active', () => {
   assert.throws(() => controller.update({ x: 1 }), /previous run/)
   assert.equal(controller.current, edit)
   controller.commit()
+})
+
+test('drag threshold uses absolute distance and stays active until reset', () => {
+  const drag = new DragThreshold(3)
+  assert.equal(drag.active, false)
+  assert.equal(drag.update(2), false)
+  assert.equal(drag.update(3), false)
+  assert.equal(drag.update(3.01), true)
+  assert.equal(drag.update(0), true)
+  assert.equal(drag.active, true)
+  drag.reset()
+  assert.equal(drag.update(1), false)
+  assert.equal(drag.active, false)
+})
+
+test('zero requires movement and invalid thresholds are rejected', () => {
+  const drag = new DragThreshold(0)
+  assert.equal(drag.update(0), false)
+  assert.equal(drag.update(0.1), true)
+  for (const limit of [-1, Infinity, NaN]) assert.throws(() => new DragThreshold(limit), RangeError)
 })

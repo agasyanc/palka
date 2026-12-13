@@ -229,6 +229,20 @@ detach the edit before invoking the callback, even if it throws. Idle updates
 and repeated completion calls do nothing. Call `cancel()` on teardown.
 The edit owns any preview, history and cleanup.
 
+Use `DragThreshold` from `palka/interaction` to distinguish a click from a drag.
+Create it once per gesture or call `reset()` on the next press. Pass the total
+distance from the press in the same units as the threshold. A drag starts
+strictly beyond the threshold and stays active even back at the starting point.
+
+```js
+import { DragThreshold } from 'palka/interaction'
+
+const drag = new DragThreshold(3)
+drag.update(3) // false
+drag.update(4) // true
+drag.update(0) // true
+```
+
 ## Transform interactions
 
 `palka/transform` separates input calculation from applying a preview. This
