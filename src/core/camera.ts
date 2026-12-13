@@ -1,5 +1,5 @@
 import { Watcher } from 'palka/events'
-import { Point, Rectangle } from 'palka/geometry'
+import { Matrix, Point, Rectangle } from 'palka/geometry'
 
 export interface CameraOptions {
   zoom?: number
@@ -61,6 +61,11 @@ export class Camera extends Watcher {
     if (zoom !== this.zoom) this.set(zoom, this.pan.scale(zoom / this.zoom, anchor))
   }
 
+  /** World to local screen, independent of backing-store resolution. */
+  get matrix(): Matrix {
+    return new Matrix(this.zoom, 0, 0, this.zoom, this.pan.x, this.pan.y)
+  }
+
   toWorld(x: number, y: number): Point {
     return new Point((x - this.pan.x) / this.zoom, (y - this.pan.y) / this.zoom)
   }
@@ -84,4 +89,23 @@ export class Camera extends Watcher {
     const height = Math.max(1, area.height - 2 * padding)
     this.place(bounds.center, area.center, Math.min(maxZoom, width / bounds.width, height / bounds.height))
   }
+}
+
+/** Pack a world-to-screen transform into a column-major mat3 with Y up in clip space. */
+export function clipMatrix(matrix: Matrix, width: number, height: number, out: Float32Array = new Float32Array(9)): Float32Array {
+  if (!(width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)) || out.length < 9) {
+    throw new RangeError('Expected positive view dimensions and room for a mat3')
+  }
+  const x = 2 / width
+  const y = -2 / height
+  out[0] = matrix.a * x
+  out[1] = matrix.b * y
+  out[2] = 0
+  out[3] = matrix.c * x
+  out[4] = matrix.d * y
+  out[5] = 0
+  out[6] = matrix.tx * x - 1
+  out[7] = matrix.ty * y + 1
+  out[8] = 1
+  return out
 }

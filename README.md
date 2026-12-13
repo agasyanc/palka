@@ -584,3 +584,20 @@ Use `set(zoom, pan)` to restore a view in one change. Pan is a frozen snapshot.
 `place(world, screen, zoom)` positions a world point at a screen point after
 clamping zoom. The default limits are 1e-6 and 1e6. A zero extent does not
 constrain fit. Pass `maxZoom` to fit to limit enlargement for a single call.
+
+Use the same world-to-screen matrix with Canvas and GPU renderers. For WebGL,
+supply logical dimensions to `clipMatrix` and set the GPU viewport to the
+drawing buffer dimensions. The helper maps top left to (-1, 1) and bottom
+right to (1, -1). Skip zero-sized views.
+
+```js
+import { clipMatrix } from 'palka/camera'
+
+const projection = new Float32Array(9)
+const matrix = camera.matrix
+clipMatrix(matrix, width, height, projection)
+gl.uniformMatrix3fv(location, false, projection)
+```
+
+In a vertex shader multiply the column vector `vec3(position, 1.0)` by the
+uniform mat3 on the left. Reuse the output buffer across frames.

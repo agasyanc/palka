@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Camera } from 'palka/camera'
+import { Camera, clipMatrix } from 'palka/camera'
 import { Point, Rectangle } from 'palka/geometry'
 
 test('coordinates round trip and visible bounds stay in world units', () => {
@@ -64,4 +64,19 @@ test('invalid inputs never leave partial state', () => {
   assert.throws(() => view.set(2, new Point(Infinity, 1)), RangeError)
   assert.equal(view.zoom, 1)
   assert.deepEqual(view.pan, Point.zero())
+})
+
+test('Canvas and shader transforms agree at both corners and the center', () => {
+  const view = new Camera({ zoom: 2, pan: new Point(32, -16) })
+  const matrix = view.matrix
+  const output = new Float32Array(9)
+  const m = clipMatrix(matrix, 512, 256, output)
+  assert.equal(m, output)
+  for (const [x, y, u, v] of [[0, 0, -1, 1], [256, 128, 0, 0], [512, 256, 1, -1]]) {
+    const p = view.toWorld(x, y)
+    assert.deepEqual(matrix.transformPoint(p), new Point(x, y))
+    assert.deepEqual([m[0]*p.x + m[3]*p.y + m[6], m[1]*p.x + m[4]*p.y + m[7]], [u, v])
+  }
+  assert.throws(() => clipMatrix(matrix, 0, 256), RangeError)
+  assert.throws(() => clipMatrix(matrix, 512, 256, new Float32Array(8)), RangeError)
 })
