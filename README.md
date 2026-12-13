@@ -31,6 +31,7 @@ public names before loading the application.
     "palka/color": "/palka/color.js",
     "palka/bezier": "/palka/bezier.js",
     "palka/selection": "/palka/selection.js",
+    "palka/targets": "/palka/targets.js",
     "palka/preview": "/palka/preview.js",
     "palka/scene": "/palka/scene.js",
     "palka/registry": "/palka/registry.js",
@@ -105,6 +106,26 @@ class VectorSelection extends Selection {
 indexes needed by change listeners. After removing scene nodes, call
 `cleanOrphanedItems(root)` with a root that implements `contains(item)`.
 In TypeScript use `Selection<MyShape>` to specify the application's item type.
+
+## Operation targets
+
+`palka/targets` has no dependencies. Pass any iterable of objects or IDs.
+A diagram can move boxes directly while recording the routes their move changes.
+
+```js
+import { TargetResolver } from 'palka/targets'
+
+const move = new TargetResolver(box => [box, ...box.routes])
+const { direct, affected } = move.resolve(selected.items)
+transaction.begin(affected)
+for (const box of direct) box.move(delta)
+```
+
+Resolve before the first edit, including effects of modifiers that can change
+during the gesture. Both arrays preserve first occurrence using Set equality.
+An optional second callback follows dependencies of affected items transitively.
+Cycles are safe when callbacks return stable identities. A raster editor can use
+`TargetResolver<BrushStroke, Tile>` with a callback returning touched tiles.
 
 ## Interactive transforms
 
