@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/tools": "/palka/tools.js",
     "palka/gizmo": "/palka/gizmo.js",
     "palka/snapping": "/palka/snapping.js",
     "palka/color": "/palka/color.js",
@@ -527,3 +528,32 @@ const hit = controls.hitTest({ point, tolerance: 5 / zoom, zoom, locked })
 Groups can contain other groups. Entries are checked in order until the
 first non-null hit. Predicates run on each query that reaches their entry.
 The caller owns the controls and chooses their drawing order independently.
+
+## Tools
+
+`palka/tools` depends on `palka/events`. A `Tool<Context>` has a unique name,
+optional availability and synchronous activate/deactivate hooks. Editors own
+the context, input dispatch, shortcuts, rendering and tool instances.
+
+```js
+import { Tools } from 'palka/tools'
+
+const tools = new Tools(editor, [select, pen, hand])
+const stop = tools.watch('activate', (next, previous) => redraw(next, previous))
+const remove = tools.register(eyedropper)
+tools.activate('pen')
+const release = tools.temporary('hand')
+release()
+remove()
+stop()
+tools.dispose()
+```
+
+The constructor activates the first available tool in the supplied list.
+An empty collection stays idle until activation. Registration returns a
+release function for that registration only. The collection emits
+`register`, `unregister`, `unavailable` and `activate`. The latter receives
+the new and previous tools, either of which may be null. Removing the active
+tool restores a held predecessor or falls back to the first available tool.
+Temporary releases are idempotent and can unwind out of order. An explicit
+choice supersedes pending releases, including a click on the held tool itself.
