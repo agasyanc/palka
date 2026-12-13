@@ -27,7 +27,8 @@ public names before loading the application.
 {
   "imports": {
     "palka/events": "/palka/events.js",
-    "palka/geometry": "/palka/geometry.js"
+    "palka/geometry": "/palka/geometry.js",
+    "palka/history": "/palka/history.js"
   }
 }
 </script>
@@ -44,4 +45,28 @@ import { Point, Rectangle } from 'palka/geometry'
 
 const bounds = new Rectangle(0, 0, 120, 80)
 const distance = bounds.a_b.distance(new Point(40, 10)) // 10
+```
+
+## History
+
+`palka/history` imports `palka/events`. Map both names in browsers.
+Use `execute` for a new command and `record` for an edit already applied.
+Transactions take detached snapshots of plain data. Pass a custom equality
+function to Transaction for other snapshot formats.
+
+```js
+import { History, Transaction } from 'palka/history'
+
+const item = {
+  x: 0,
+  captureSnapshot() { return this.x },
+  applySnapshot(x) { this.x = x }
+}
+const history = new History()
+const drag = new Transaction()
+drag.begin([item])
+item.x = 42
+drag.commit(history)
+history.undo() // x is 0
+history.redo() // x is 42
 ```

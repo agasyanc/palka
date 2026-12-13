@@ -6,6 +6,7 @@
   "files": [
     "dist/events.js",
     "dist/geometry.js",
+    "dist/history.js",
     "dist/types"
   ],
   "exports": {
@@ -16,10 +17,14 @@
     "./geometry": {
       "types": "./dist/types/geometry/index.d.ts",
       "import": "./dist/geometry.js"
+    },
+    "./history": {
+      "types": "./dist/types/history.d.ts",
+      "import": "./dist/history.js"
     }
   },
   "scripts": {
-    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
+    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts --external:palka/events --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
     "test": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build"
   },
