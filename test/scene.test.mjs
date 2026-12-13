@@ -1,3 +1,4 @@
+import { Point, Rectangle } from 'palka/geometry'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Scene, SceneNode, traverse } from 'palka/scene'
@@ -97,4 +98,67 @@ test('front-to-back search skips whole branches and stops at the first match', (
   assert.equal(scene.findChild(scene.root, node => node), b)
   assert.equal(scene.findChild(scene.root, node => node === a ? a : null), a)
   assert.equal(scene.findChild(scene.root, () => null), null)
+})
+
+test('nested transforms round trip points and rectangles and reuse inverses until the frame changes', () => {
+  const parent = new SceneNode(), child = new SceneNode()
+  parent.add(child)
+  parent.position = new Point(100, 100)
+  parent.rotation = Math.PI / 2
+  parent.scale = new Point(-2, 3)
+  child.position = new Point(10, 10)
+  parent.updateWorldMatrix()
+  const origin = child.local_to_world(Point.zero())
+  assert.ok(origin.distance(new Point(70, 80)) < 1e-9)
+  assert.ok(child.world_to_local(origin).distance(Point.zero()) < 1e-9)
+  const rect = child.world_to_local_rect(new Rectangle(64, 76, 6, 4))
+  assert.ok(Math.abs(rect.width - 2) < 1e-9 && Math.abs(rect.height - 2) < 1e-9)
+  const inverse = child.invWorldMatrix
+  parent.updateWorldMatrix()
+  assert.equal(child.invWorldMatrix, inverse)
+  parent.position.x += 50
+  parent.dirtyTransform = true
+  parent.updateWorldMatrix()
+  assert.notEqual(child.invWorldMatrix, inverse)
+  assert.ok(child.local_to_world(Point.zero()).distance(new Point(120, 80)) < 1e-9)
+})
+
+test('reparenting a clean subtree and geometry events invalidate world bounds', () => {
+  class Box extends SceneNode {
+    get bbox() { return new Rectangle(1, 2, 3, 4) }
+    get visual_bbox() { return this.bbox.expanded(1) }
+  }
+  const a = new SceneNode(), b = new SceneNode(), branch = new SceneNode(), box = new Box()
+  b.position.x = 20
+  b.updateWorldMatrix()
+  a.add(branch)
+  branch.add(box)
+  a.updateWorldMatrix()
+  const first = box.world_bbox
+  assert.equal(box.world_bbox, first)
+  assert.equal(box.world_visual_bbox.x, 0)
+  b.add(branch, true)
+  b.updateWorldMatrix()
+  assert.equal(box.world_bbox.x, 21)
+  assert.equal(box.world_visual_bbox.x, 20)
+  for (const event of ['preview', 'update']) {
+    const before = box.world_bbox
+    box.fire(event)
+    assert.equal(box.hasCachedBounds, false)
+    assert.notEqual(box.world_bbox, before)
+  }
+  branch.removeFromParent()
+  branch.updateWorldMatrix()
+  assert.equal(box.world_bbox.x, 1)
+})
+
+test('singular matrices preserve input coordinates without aliasing them', () => {
+  const node = new SceneNode(), point = new Point(5, 6), rect = new Rectangle(1, 2, 3, 4)
+  node.scale.x = 0
+  node.updateWorldMatrix()
+  assert.throws(() => node.invWorldMatrix)
+  assert.deepEqual(node.world_to_local(point), point)
+  assert.notEqual(node.world_to_local(point), point)
+  assert.deepEqual(node.world_to_local_rect(rect), rect)
+  assert.notEqual(node.world_to_local_rect(rect), rect)
 })

@@ -111,7 +111,7 @@ const [left, right] = splitCubic(quarter, 0.5)
 
 ## Scene nodes and registries
 
-`palka/scene` imports `palka/events` and `palka/registry`. A SceneNode owns an ordered list of
+`palka/scene` imports `palka/events`, `palka/geometry` and `palka/registry`. A SceneNode owns an ordered list of
 children. Pass a stable string ID when loading a document. New nodes default
 to a UUID in environments with crypto.randomUUID(). The children getter returns
 a read-only snapshot. Use add, insertAt, remove or removeFromParent to change
@@ -123,6 +123,35 @@ parent, previousParent, index and previousIndex. A missing index is -1.
 Both parents see a move after the tree is consistent. The update event travels
 up the tree. Pass true as the last argument to add, insertAt or remove to
 suppress notifications for that operation.
+
+### Node transforms
+
+Set `position`, `rotation` (radians) and `scale` in parent coordinates. After
+editing those values mark the node's `dirtyTransform` flag and call
+`root.updateWorldMatrix()` once before drawing or picking. Reparenting marks
+the moved branch automatically. Override `updateLocalMatrix()` for a custom
+mapping. The scene composes the result with the parent transform.
+
+```js
+import { SceneNode } from 'palka/scene'
+import { Point } from 'palka/geometry'
+
+const group = new SceneNode(), child = new SceneNode()
+group.add(child)
+group.position.x = 40
+group.dirtyTransform = true
+group.updateWorldMatrix()
+const origin = child.local_to_world(Point.zero())
+const local = child.world_to_local(origin)
+```
+
+For a singular transform, `world_to_local` and `world_to_local_rect` return
+a copy of the input. Reading `invWorldMatrix` directly throws in that case.
+Override `bbox` and optionally `visual_bbox` for geometry. World bounds are
+cached until the matrix changes, an update or preview event fires, or the
+host calls `invalidateBounds()`.
+
+### Registry
 
 `palka/registry` resolves a service by walking the object's prototype chain.
 The nearest registration wins. A miss returns undefined. Registrations are
@@ -190,4 +219,4 @@ Traversal includes the root. Reverse visits the last child first and the
 parent last. Both `find` and `traverse` accept `skip(node)` to prune a subtree.
 `findChild` tests direct children from last to first until a test returns
 a non-null result. Rendering order, coordinate systems and editing rules
-belong to the host. Map `palka/registry` and `palka/events` for browser imports.
+belong to the host. Map `palka/registry`, `palka/geometry` and `palka/events` for browser imports.

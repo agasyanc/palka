@@ -1,3 +1,4 @@
+import { Matrix, Point, type Rectangle } from 'palka/geometry'
 import { Registry } from 'palka/registry'
 import { Watcher } from 'palka/events'
 
@@ -51,8 +52,72 @@ export class SceneNode extends Watcher implements SceneNodeLike {
   private _parent: SceneNode | null = null
   private disconnectParent?: () => void
 
+  position = new Point()
+  rotation = 0
+  scale = new Point(1, 1)
+  localMatrix = new Matrix()
+  worldMatrix = new Matrix()
+  dirtyTransform = true
+  private parentMatrix?: Matrix
+  private inverse?: Matrix
+  protected cachedWorldBounds: Rectangle | null = null
+  private cachedVisualBounds: Rectangle | null = null
+
   constructor(protected _id: string = crypto.randomUUID()) {
     super()
+    this.watch(['update', 'preview'], () => this.invalidateBounds())
+  }
+
+  /** Compose translation, rotation in radians and signed scale, in that order. */
+  protected composeTransform(position: Point, rotation: number, scale: Point, units = 1, minimum = 0): Matrix {
+    const axis = (value: number) => Math.abs(value) < minimum ? (value < 0 ? -minimum : minimum) : value
+    return Matrix.translation(position.x * units, position.y * units)
+      .rotate(rotation).scale(axis(scale.x * units), axis(scale.y * units))
+  }
+
+  updateLocalMatrix(): void {
+    this.localMatrix = this.composeTransform(this.position, this.rotation, this.scale)
+  }
+
+  /** Mark changed local transforms dirty, then update once from the top of the subtree. */
+  updateWorldMatrix(parentWorld = this.parent?.worldMatrix, parentDirty = false): void {
+    const changed = this.dirtyTransform || parentDirty || parentWorld !== this.parentMatrix
+    if (this.dirtyTransform) this.updateLocalMatrix()
+    if (changed) {
+      this.worldMatrix = parentWorld ? parentWorld.multiply(this.localMatrix) : this.localMatrix.clone()
+      this.parentMatrix = parentWorld
+      this.inverse = undefined
+      this.invalidateBounds()
+      this.dirtyTransform = false
+    }
+    for (const child of this.children) child.updateWorldMatrix(this.worldMatrix, changed)
+  }
+
+  get invWorldMatrix(): Matrix { return this.inverse ??= this.worldMatrix.inverted() }
+  local_to_world(point: Point): Point { return this.worldMatrix.transformPoint(point) }
+  world_to_local(point: Point): Point {
+    return this.worldMatrix.determinant === 0 ? point.copy() : this.invWorldMatrix.transformPoint(point)
+  }
+  world_to_local_rect(rect: Rectangle): Rectangle {
+    return this.worldMatrix.determinant === 0 ? rect.copy() : this.invWorldMatrix.transformRectangle(rect)
+  }
+
+  get bbox(): Rectangle | null { return null }
+  get visual_bbox(): Rectangle | null { return this.bbox }
+  get hasCachedBounds(): boolean { return !this.dirtyTransform && this.cachedWorldBounds !== null }
+
+  invalidateBounds(): void {
+    this.cachedWorldBounds = this.cachedVisualBounds = null
+  }
+
+  get world_bbox(): Rectangle | null {
+    if (this.dirtyTransform) this.invalidateBounds()
+    return this.cachedWorldBounds ??= this.bbox?.transform(this.worldMatrix) ?? null
+  }
+
+  get world_visual_bbox(): Rectangle | null {
+    if (this.dirtyTransform) this.invalidateBounds()
+    return this.cachedVisualBounds ??= this.visual_bbox?.transform(this.worldMatrix) ?? null
   }
 
   get id(): string { return this._id }
@@ -78,6 +143,7 @@ export class SceneNode extends Watcher implements SceneNodeLike {
       this.disconnectParent?.()
       this.disconnectParent = undefined
       this._parent = parent
+      this.dirtyTransform = true
       this.parentChanged(previous)
     }
     if (forward && parent && !this.disconnectParent) {
