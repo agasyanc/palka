@@ -30,6 +30,8 @@ public names before loading the application.
     "palka/geometry": "/palka/geometry.js",
     "palka/color": "/palka/color.js",
     "palka/bezier": "/palka/bezier.js",
+    "palka/scene": "/palka/scene.js",
+    "palka/registry": "/palka/registry.js",
     "palka/history": "/palka/history.js"
   }
 }
@@ -105,4 +107,47 @@ import { arcSegments, cubicPoint, splitCubic } from 'palka/bezier'
 const [quarter] = arcSegments(new Point(), 100, 0, Math.PI / 2)
 const midpoint = cubicPoint(quarter, 0.5)
 const [left, right] = splitCubic(quarter, 0.5)
+```
+
+## Scene nodes and registries
+
+`palka/scene` imports `palka/events`. A SceneNode owns an ordered list of
+children. Pass a stable string ID when loading a document. New nodes default
+to a UUID in environments with crypto.randomUUID(). The children getter returns
+a read-only snapshot. Use add, insertAt, remove or removeFromParent to change
+membership. Moving a child unlinks it from its previous parent. Inserting an
+ancestor throws before the tree changes. traverse(root) includes the root.
+
+Direct parents receive node:add, node:move and node:remove with the node,
+parent, previousParent, index and previousIndex. A missing index is -1.
+Both parents see a move after the tree is consistent. The update event travels
+up the tree. Pass true as the last argument to add, insertAt or remove to
+suppress notifications for that operation.
+
+`palka/registry` resolves a service by walking the object's prototype chain.
+The nearest registration wins. A miss returns undefined. Registrations are
+local to each registry. The release function removes only its own registration.
+The caller manages the lifetime of the services.
+
+```js
+import { SceneNode, traverse } from 'palka/scene'
+import { Registry } from 'palka/registry'
+
+class Card extends SceneNode {
+  title = 'New card'
+}
+
+class CardRenderer {
+  render(card) { return card.title }
+}
+
+const root = new SceneNode('root')
+root.add(new Card('front'))
+const renderers = new Registry()
+const release = renderers.register(Card, new CardRenderer())
+for (const node of traverse(root)) {
+  const renderer = renderers.resolve(node)
+  if (renderer) console.log(renderer.render(node))
+}
+release()
 ```
