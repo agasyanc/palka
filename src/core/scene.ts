@@ -96,20 +96,20 @@ export class SceneNode extends Watcher implements SceneNodeLike {
     this.fire('update', null)
   }
 
-  protected translatedPosition(start: Point, delta: Point, rounding = false): Point {
+  translatedPosition(start: Point, delta: Point, rounding = false): Point {
     const parent = this.parent
     const next = parent ? parent.world_to_local(parent.local_to_world(start).add(delta)) : start.add(delta)
     return rounding ? next.rounded() : next
   }
 
   // A null angle or scale moves the origin only, keeping the node's orientation or size.
-  protected rotateFrom(start: Point, rotation: number | null, angle: number, origin?: Point): void {
+  rotateFrom(start: Point, rotation: number | null, angle: number, origin?: Point): void {
     const local = this.parent && this.parent.worldMatrix.determinant < 0 ? -angle : angle
     if (rotation !== null) this.rotation = rotation + local
     if (origin) this.position = start.rotate(local, this.parent?.world_to_local(origin) ?? origin)
   }
 
-  protected scaleFrom(start: Point, scale: Point | null, factor: Point, origin?: Point): void {
+  scaleFrom(start: Point, scale: Point | null, factor: Point, origin?: Point): void {
     if (scale) this.scale = scale.multiply(factor)
     if (origin) {
       const pivot = this.parent?.world_to_local(origin) ?? origin

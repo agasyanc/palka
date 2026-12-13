@@ -30,6 +30,7 @@ public names before loading the application.
     "palka/geometry": "/palka/geometry.js",
     "palka/color": "/palka/color.js",
     "palka/bezier": "/palka/bezier.js",
+    "palka/preview": "/palka/preview.js",
     "palka/scene": "/palka/scene.js",
     "palka/registry": "/palka/registry.js",
     "palka/history": "/palka/history.js"
@@ -50,6 +51,32 @@ import { Point, Rectangle } from 'palka/geometry'
 const bounds = new Rectangle(0, 0, 120, 80)
 const distance = bounds.a_b.distance(new Point(40, 10)) // 10
 ```
+
+## Interactive transforms
+
+Import `palka/preview` when you need interactive editing. Each step uses the
+original frame of each target. The optional module depends on `palka/geometry`.
+
+```js
+import { TransformPreview } from 'palka/preview'
+import { SceneNode } from 'palka/scene'
+import { Point } from 'palka/geometry'
+
+const node = new SceneNode()
+const drag = new TransformPreview([node])
+drag.translate(new Point(5, 0))
+drag.translate(new Point(12, 0))
+drag.commit() // x is 12
+```
+
+Use `cancel()` to restore the initial frames. A step emits `preview`, and
+commit emits `update` for changed nodes. The application owns history.
+For a single target use `new TransformFrame(node, initial, locks)`.
+An optional matching initial transform can come from a transaction.
+The optional locks control position, rotation and scale independently.
+`TransformFrame.current(node)?.start` gives the original transform while active.
+Pass a frame factory as the second argument to `TransformPreview` to specialize
+model updates or return `undefined` to skip a target.
 
 ## History
 
