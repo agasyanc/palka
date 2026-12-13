@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/snapping": "/palka/snapping.js",
     "palka/color": "/palka/color.js",
     "palka/bezier": "/palka/bezier.js",
     "palka/selection": "/palka/selection.js",
@@ -55,6 +56,42 @@ import { Point, Rectangle } from 'palka/geometry'
 const bounds = new Rectangle(0, 0, 120, 80)
 const distance = bounds.a_b.distance(new Point(40, 10)) // 10
 ```
+
+## Snapping and scaling
+
+`palka/snapping` has no runtime dependencies. Use it with numeric values
+such as timeline markers, opacity levels or rotation angles.
+
+```js
+import { snapValue, snapAngle } from 'palka/snapping'
+import { Point, Rectangle, scaleFromDrag } from 'palka/geometry'
+
+snapValue(4.96, [0, 5, 10], 0.1) // 5
+snapAngle(44, 15) // 45 degrees
+snapAngle(Math.PI / 3, Math.PI / 4) // π/4 radians
+
+const { factor, origin } = scaleFromDrag({
+  bounds: new Rectangle(0, 0, 100, 50),
+  pivot: new Point(-1, 0), // fixed left edge, dragging the right edge
+  delta: new Point(98, 0),
+  stops: [0, -1, 1, 2],
+  tolerance: 3
+}) // factor (2, 1), origin (0, 25)
+```
+
+`snapValue` uses the nearest stop strictly inside the tolerance. The first
+stop wins a tie. Omit tolerance for unlimited range. Empty stops leave the
+value unchanged. `snapAngle` uses the same units for both arguments and
+rounds halfway values toward positive infinity. A nonpositive or nonfinite
+step disables snapping. Angles retain their turn count.
+
+Pass the original bounds and total displacement in the same coordinate
+space to `scaleFromDrag`. Pivot coordinates are −1, 0 or 1. Zero leaves
+that axis fixed before applying `uniform`, which uses the larger absolute
+factor and preserves each sign. `centered` scales around the center using
+half spans. A positive tolerance enables scale snapping to factors
+`[0, -1, 1]` by default. Supply a distance in drawing units, for example
+`6 / zoom` for six screen pixels.
 
 ## Selection
 
