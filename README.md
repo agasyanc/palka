@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/input": "/palka/input.js",
     "palka/camera": "/palka/camera.js",
     "palka/tools": "/palka/tools.js",
     "palka/gizmo": "/palka/gizmo.js",
@@ -601,3 +602,27 @@ gl.uniformMatrix3fv(location, false, projection)
 
 In a vertex shader multiply the column vector `vec3(position, 1.0)` by the
 uniform mat3 on the left. Reuse the output buffer across frames.
+
+## Input
+
+`palka/input` exports the TypeScript types `InputEvent<Target>`, `InputType`,
+`Modifiers` and `ModifierKeys`, and the function `getModifiers`. An adapter
+chooses the primary key (`ctrl` by default, `meta` or `either`). Pass a full
+snapshot of the flags. Missing flags are false. A modifier keydown or keyup
+takes precedence over its own flag.
+
+```ts
+import { getModifiers, type InputEvent } from 'palka/input'
+
+const event: InputEvent<string> = {
+  type: 'pointerdown', target: 'layer-1',
+  screenX: 20, screenY: 40, worldX: 10, worldY: 20,
+  pointerType: 'pen', pressure: 0.6,
+  modifiers: getModifiers({ shiftKey: true }, 'meta')
+}
+```
+
+Screen coordinates start at the view origin, in the same units as Camera.
+Keyboard adapters can use zero coordinates. Pass optional device fields directly
+and extend the interface for application-specific data. Tools can consume the
+same events from a browser, a native adapter or a test.
