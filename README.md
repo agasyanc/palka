@@ -384,12 +384,11 @@ the entire branch. Groups without a handler still pass through to children.
 
 ```js
 import { RenderPipeline } from 'palka/rendering'
+import { SceneNode } from 'palka/scene'
 
-class Shape {
-  children = []
-  constructor(id) { this.id = id }
-}
-const root = { children: [new Shape('circle')] }
+class Shape extends SceneNode {}
+const root = new SceneNode()
+root.add(new Shape('circle'))
 const commands = new RenderPipeline()
 commands.registerDefault(Shape, {
   render(queue, node) { queue.push(node.id) }
@@ -409,7 +408,9 @@ const canvas = new CanvasPipeline({
   visible: ({ view }, node) => !node.world_bbox || view.intersects(node.world_bbox),
   opacity: (_, node) => node.opacity ?? 1
 })
-canvas.register(Shape, { render({ ctx }, node) { ctx.fill(node.path) } })
+canvas.register(Shape, { render({ ctx }) { ctx.fillRect(0, 0, 10, 10) } })
+// Given a 2D context ctx and a world-space view rectangle
+queue.length = 0
 root.updateWorldMatrix()
 canvas.render({ ctx, view }, root)
 commands.render(queue, root)
