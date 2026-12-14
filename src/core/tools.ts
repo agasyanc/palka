@@ -4,6 +4,7 @@ export interface Tool<Context> {
   readonly name: string
   readonly available?: boolean
   activate?(context: Context): void
+  cancel?(context: Context): boolean
   deactivate?(context: Context): void
 }
 
@@ -71,6 +72,12 @@ export class Tools<Context, T extends Tool<Context> = Tool<Context>> extends Wat
     if (!tool) return false
     this.holds.length = 0
     return this.change(tool)
+  }
+
+  /** Ask the current tool to roll back unfinished work without switching modes. */
+  cancel(): boolean {
+    if (this.switching || this.disposed) return false
+    return this.current?.cancel?.(this.context) ?? false
   }
 
   activateDefault(): boolean {

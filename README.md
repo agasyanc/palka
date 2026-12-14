@@ -552,6 +552,12 @@ stop()
 tools.dispose()
 ```
 
+Call `tools.cancel()` to ask the current tool to abandon unfinished work.
+The optional `cancel(context)` hook returns true only when it cancelled an
+operation. Repeated calls should be safe. Cancellation preserves the active
+mode and any temporary holds. Switching tools calls `deactivate(context)`,
+which decides whether to commit or cancel pending work.
+
 The constructor activates the first available tool in the supplied list.
 An empty collection stays idle until activation. Registration returns a
 release function for that registration only. The collection emits

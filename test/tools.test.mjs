@@ -107,3 +107,36 @@ test('failed activation reopens the previous tool without announcing a switch', 
   assert.equal(tools.active.name, 'move')
   assert.deepEqual(log, ['+move', '-move', '+move'])
 })
+
+test('cancel delegates to the current tool and preserves temporary holds', () => {
+  const context = { editing: true }
+  const pen = { name: 'pen' }
+  const hand = { name: 'hand', cancel(ctx) {
+    assert.equal(ctx, context)
+    if (!ctx.editing) return false
+    ctx.editing = false
+    return true
+  } }
+  const tools = new Tools(context, [pen, hand])
+  assert.equal(tools.cancel(), false)
+  const release = tools.temporary(hand)
+  assert.equal(tools.cancel(), true)
+  assert.equal(tools.cancel(), false)
+  assert.equal(tools.active, hand)
+  assert.equal(tools.previous, pen)
+  release()
+  assert.equal(tools.active, pen)
+  tools.dispose()
+  assert.equal(tools.cancel(), false)
+})
+
+test('deactivation chooses how to finish pending work independently of cancel', () => {
+  const calls = []
+  const tools = new Tools(calls)
+  assert.equal(tools.cancel(), false)
+  tools.register({ name: 'text', cancel: () => calls.push('cancel'), deactivate: () => calls.push('commit') })
+  tools.register({ name: 'move' })
+  tools.activate('text')
+  tools.activate('move')
+  assert.deepEqual(calls, ['commit'])
+})
