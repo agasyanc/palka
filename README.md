@@ -471,10 +471,19 @@ returns a hit (the node by default) or null. Both work with plain models.
 ### Scene
 
 `Scene` from `palka/scene` takes a root node. It forwards root updates,
-delegates add and remove to the root and owns local renderer and tester
-registries. Two scenes can share a root. Call `dispose()` to stop forwarding
-updates and clear that scene's registrations. The tree and services remain
-owned by the caller.
+delegates add and remove to the root and owns the hit tester registry.
+Two scenes can share a root. Call `dispose()` to stop forwarding updates and
+clear the scene's hit testers. The caller owns the tree and services.
+
+Keep a separate `Registry` on each renderer so two views can draw the same
+nodes using different contexts. Install built-in handlers with
+`registerDefault(Type, handler)`. Override them with `register(Type, handler)`
+and call the returned function to restore the default. To share an extension,
+install it on each compatible renderer.
+
+When migrating from `scene.renderers`, move registrations to the relevant
+renderer instances and remove the renderer type from the scene's type
+parameters. The signature is now `Scene<Node, Root, Query>`.
 
 ```js
 import { Scene, SceneNode, traverse } from 'palka/scene'

@@ -267,14 +267,12 @@ export abstract class HitTester<Query, Node extends object = SceneNodeLike, Hit 
 }
 
 
-/** A scene owns its service registries. The host supplies the root and editing rules. */
+/** A scene owns its hit testers. Each rendering backend maintains its own handlers. */
 export class Scene<
   N extends SceneNode & Branch<N> = SceneNode,
   Root extends N = N,
-  View extends object = Renderer<unknown, N>,
   Query = unknown
 > extends Watcher {
-  readonly renderers = new Registry<View, N>()
   readonly hitTesters = new Registry<HitTester<Query, N>, N>()
   private readonly disconnect: () => void
 
@@ -303,7 +301,6 @@ export class Scene<
 
   dispose(): void {
     this.disconnect()
-    this.renderers.clear()
     this.hitTesters.clear()
   }
 }

@@ -56,7 +56,7 @@ test('reordering uses final indices and a repeated add cannot duplicate a node',
   assert.deepEqual(events, [['node:add', -1, 0], ['node:move', 0, 1], ['node:remove', 1, -1]])
 })
 
-test('scene owns independent registrations and releases its subscription to the shared root', () => {
+test('scene owns independent hit testers and releases its subscription to the shared root', () => {
   const root = new SceneNode('root')
   const scene = new Scene(root), other = new Scene(root)
   const child = new SceneNode('child')
@@ -67,16 +67,14 @@ test('scene owns independent registrations and releases its subscription to the 
   scene.remove(child, true)
   child.fire('update')
   assert.equal(updates, 2)
-  scene.renderers.register(SceneNode, {})
   scene.hitTesters.register(SceneNode, { test: () => child })
-  assert.equal(other.renderers.resolve(child), undefined)
+  assert.equal(other.hitTesters.resolve(child), undefined)
   assert.equal(scene.hitTesters.resolve(child).test(), child)
   scene.dispose()
   scene.dispose()
   other.add(child)
   assert.equal(updates, 2)
   assert.equal(scene.hitTesters.resolve(child), undefined)
-  assert.equal(scene.renderers.resolve(child), undefined)
   assert.equal(root.children[0], child)
 })
 
