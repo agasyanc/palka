@@ -20,6 +20,21 @@ export interface PopoverOptions {
 const isElement = (anchor: PopoverAnchor): anchor is Element => 'getBoundingClientRect' in anchor
 const properties = ['position', 'top', 'right', 'bottom', 'left', 'margin-top', 'margin-bottom', 'margin-left', 'margin-right', 'box-sizing', 'overflow', 'max-width', 'max-height'] as const
 
+function viewportBounds(doc: Document): PopoverRect {
+  const root = doc.documentElement
+  const viewport = doc.compatMode === 'CSS1Compat' ? root : doc.body
+  const height = viewport.clientHeight
+  const width = viewport.clientWidth
+  // A stable gutter can shrink the fixed containing block while clientWidth
+  // still includes the reserved space. Account for both-edges as well.
+  const gutter = doc.defaultView!.getComputedStyle(root).getPropertyValue('scrollbar-gutter')
+  if (gutter.indexOf('stable') >= 0) {
+    const rect = root.getBoundingClientRect()
+    return { x: rect.left + doc.defaultView!.scrollX, y: 0, width: Math.min(width, rect.width), height }
+  }
+  return { x: 0, y: 0, width, height }
+}
+
 /** A non-modal surface. The host owns the content, its semantics and keyboard actions. */
 export class Popover {
   readonly element: HTMLElement
@@ -135,11 +150,8 @@ export class Popover {
     const anchor = typeof source === 'function' ? source() : isElement(source) ? source.getBoundingClientRect() : source
     if (!anchor) { this.close('anchor-removed'); return }
     const el = this.element, win = el.ownerDocument.defaultView!
-    const doc = el.ownerDocument
-    const viewport = doc.compatMode === 'CSS1Compat' ? doc.documentElement : doc.body
     const bound = this.options.boundary
-    const boundary = typeof bound === 'function' ? bound() : bound?.getBoundingClientRect() ??
-      { x: 0, y: 0, width: viewport.clientWidth, height: viewport.clientHeight }
+    const boundary = typeof bound === 'function' ? bound() : bound?.getBoundingClientRect() ?? viewportBounds(el.ownerDocument)
     const style = el.style
     const options = {
       anchor, boundary, placement: this.options.placement, offset: this.options.offset,

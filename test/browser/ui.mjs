@@ -497,7 +497,7 @@ test('viewport boundary excludes space reserved for scrollbars', async t => {
     content.textContent = 'Grid settings'
     const panel = new ui.Popover({ content })
     panel.open({ x:root.clientWidth - 1, y:100 })
-    const gap = root.clientWidth - content.getBoundingClientRect().right
+    const gap = root.getBoundingClientRect().right - content.getBoundingClientRect().right
     panel.destroy()
     return gap
   })
