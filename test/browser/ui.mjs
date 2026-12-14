@@ -503,3 +503,78 @@ test('viewport boundary excludes space reserved for scrollbars', async t => {
   })
   assert.equal(inset, 8)
 })
+
+test('command menu handles navigation, disabled actions, nested focus, Tab and teardown', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const trigger = document.querySelector('.host')
+    trigger.insertAdjacentHTML('afterend', '<button id="next" type="button">Next</button>')
+    window.calls = []
+    window.commands = [{ label:'Delete', disabled:true, action: () => calls.push('bad') },
+      { divider:true }, { label:'Align', children:[{label:'Left',action: () => calls.push('left')}] },
+      { label:'Copy', action: () => calls.push('copy') }]
+    window.menu = new ui.MenuButton(trigger, { label:'Commands', items: () => commands })
+  })
+  const press = key => page.keyboard.press(key)
+  const focused = () => page.evaluate(() => document.activeElement.firstElementChild?.textContent ?? document.activeElement.textContent)
+  await page.focus('.host')
+  await press('ArrowUp')
+  assert.equal(await focused(), 'Copy')
+  await press('ArrowDown')
+  assert.equal(await focused(), 'Delete')
+  await press('Enter')
+  assert.deepEqual(await page.evaluate(() => calls), [])
+  await press('a')
+  assert.equal(await focused(), 'Align')
+  await press('ArrowRight')
+  assert.equal(await focused(), 'Left')
+  assert.equal(await page.locator('[aria-expanded=true]').count(), 2)
+  assert.deepEqual(await page.evaluate(async () => (await axe.run(document, {
+    runOnly: {type:'tag', values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}
+  })).violations.map(v => v.id)), [])
+  await press('Escape')
+  assert.equal(await focused(), 'Align')
+  await press('ArrowRight')
+  await press('ArrowLeft')
+  assert.equal(await focused(), 'Align')
+  await press('Enter')
+  await press('Space')
+  assert.deepEqual(await page.evaluate(() => calls), ['left'])
+  assert.equal(await focused(), 'Existing')
+  assert.equal(await page.locator('[role=menu]').count(), 0)
+  await page.evaluate(() => commands.pop())
+  await press('Enter')
+  await press('End')
+  assert.equal(await focused(), 'Align')
+  await press('Home')
+  assert.equal(await focused(), 'Delete')
+  await press('Tab')
+  assert.equal(await focused(), 'Next')
+  await page.click('.host')
+  await page.evaluate(() => menu.destroy())
+  assert.equal(await page.getAttribute('.host', 'aria-haspopup'), null)
+  assert.equal(await page.getAttribute('.host', 'aria-expanded'), null)
+  await page.click('.host')
+  assert.equal(await page.locator('[role=menu]').count(), 0)
+})
+
+test('context menu binds pointer and keyboard, reports errors and releases its host', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.calls = []
+    window.menu = new ui.ContextMenu({ label:'Canvas', target:document.querySelector('.host'),
+      items:[{label:'Edit', action:async () => { throw Error('failed') }}],
+      onError: error => calls.push([error.message, menu.isOpen]) })
+  })
+  await page.click('.host', {button:'right'})
+  await page.click('[role=menuitem]')
+  assert.deepEqual(await page.evaluate(() => calls), [['failed',false]])
+  await page.focus('.host')
+  await page.keyboard.press('Shift+F10')
+  assert.equal(await page.locator('[role=menuitem]:focus').count(), 1)
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.host:focus').count(), 1)
+  await page.evaluate(() => menu.destroy())
+  await page.keyboard.press('Shift+F10')
+  assert.equal(await page.locator('[role=menu]').count(), 0)
+})

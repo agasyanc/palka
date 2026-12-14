@@ -1,10 +1,14 @@
 import { mountEditor } from './layers/editor.js'
 import { mountBoard } from './shared.js'
 import { mountHistory } from './history.js'
-
+import { mountMenus } from './menus.js'
 import { mountPopover } from './popover.js'
 
 const examples = {
+  menus: {
+    mount: mountMenus, source: 'menus.js', guide: 'ui.md#command-menus',
+    intro: 'Open Shape or right-click the preview. Use ↑ and ↓ to browse, → to enter Fill and Escape to go back.'
+  },
   popover: {
     mount: mountPopover, source: 'popover.js', guide: 'ui.md#popover',
     intro: 'Use the Grid button or right-click near a corner. Try Tab, Enter and Escape. The same panel fits both anchors.'

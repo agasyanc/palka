@@ -155,3 +155,37 @@
     outline-offset: 2px;
   }
 }
+
+@layer palka {
+  :where(.palka-menu) {
+    width: max-content;
+    padding: .25rem;
+    color: var(--palka-text, CanvasText);
+    background: var(--palka-surface, Canvas);
+    border: 1px solid var(--palka-border, GrayText);
+    border-radius: var(--palka-radius, .5rem);
+    box-shadow: 0 6px 24px #0002;
+  }
+  :where(.palka-menu-item) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    width: 100%;
+    min-height: var(--palka-control-height, 2rem);
+    padding: .25rem .75rem;
+    font: inherit;
+    text-align: start;
+    color: inherit;
+    border: none;
+    background: transparent;
+  }
+  :where(.palka-menu-item:focus, .palka-menu-item:hover) {
+    outline: 2px solid var(--palka-focus, Highlight);
+    outline-offset: -2px;
+  }
+  :where(.palka-menu-item[aria-disabled=true]) { color: GrayText }
+  :where(.palka-menu-divider) { border-top: 1px solid var(--palka-border, GrayText); margin: .25rem }
+  :where(.palka-menu-shortcut) { font-size: .875em }
+  :where(.palka-menu-item[aria-haspopup]:dir(rtl) .palka-menu-shortcut) { transform: scaleX(-1) }
+}

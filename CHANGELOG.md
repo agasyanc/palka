@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Menu, MenuButton and ContextMenu with nested commands and keyboard navigation.
+
 - Add Popover and placePopover to palka/ui for element and coordinate anchors.
 
 - Add native Select with grouped options, stable focus and silent model updates.

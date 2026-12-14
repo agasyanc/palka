@@ -321,3 +321,59 @@ content.querySelector('button').onclick = () => panel.close()
   -end. The default is bottom-start with 8 pixels of padding and zero offset.
   Pass `rtl: true` for right-to-left inline alignment. In `Popover`, boundary
   is an element or a function returning a rectangle and defaults to the viewport.
+
+## Command menus
+
+[Try the shape editor](https://agasyanc.github.io/palka/#menus) · [Read the source](../examples/menus.js)
+
+Use a menu to run a command. For choosing a value in a form use Select.
+For a floating inspector with fields use Popover. The same commands can drive
+a toolbar button, the canvas context menu and a custom trigger.
+
+```js
+import { Menu, MenuButton, ContextMenu } from 'palka/ui'
+
+const options = {
+  label: 'Edit',
+  items: () => [
+    { label: 'Undo', shortcut: 'Ctrl+Z', disabled: !history.canUndo,
+      action: () => history.undo() },
+    { divider: true },
+    { label: 'Align', children: [
+      { label: 'Left', action: () => editor.align('left') },
+      { label: 'Right', action: () => editor.align('right') }
+    ] }
+  ],
+  onError: error => editor.report(error)
+}
+const button = new MenuButton(document.querySelector('#edit'), options)
+const context = new ContextMenu({ ...options, target: canvas })
+
+// On unmount
+function dispose() {
+  button.destroy()
+  context.destroy()
+}
+```
+
+- Supply an array or a function. Each opening reads the latest state. An
+  item with children opens another list. Disabled actions remain focusable
+  and expose `aria-disabled`. Shortcuts are hints. Bind them in your editor.
+- Use a native button for MenuButton. Enter, Space, click and Down open at
+  the first command. Up starts at the last. For ContextMenu, supply a focusable
+  target for right-click, Shift+F10 and the Context Menu key.
+- If your editor already handles context events, omit `target`. Update your
+  selection first, then call `context.openAt(event.clientX, event.clientY)`.
+  Pass `returnFocus: canvas` and set `container` for a surface inside a dialog.
+  For custom triggers use `new Menu(options)` and `menu.open(anchor)` with
+  any Popover anchor. Call `update()` after the anchor moves.
+- Up and Down wrap. Home and End jump. Type a prefix to find a command.
+  Right opens a submenu and Left returns in LTR. The directions reverse
+  in RTL. Escape closes one level. Tab leaves the menu. Enter and Space
+  close the entire stack before running an action, so a new dialog can take focus.
+- Use `close()` to dismiss and `destroy()` to release listeners when unmounting.
+  In React, Vue and Stimulus create one instance when the element mounts
+  and destroy it in the matching cleanup hook.
+- Import the optional ui.css or supply `classes` with menu, item, disabled,
+  shortcut and divider keys. Each supplied class string replaces the default
+  for that part. Keep a visible focus indicator, including on disabled items.
