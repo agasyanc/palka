@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CanvasPipeline } from 'palka/canvas-pipeline'
+import { CanvasPipeline, forEachLocal } from 'palka/canvas-pipeline'
 import { RenderPipeline } from 'palka/rendering'
 
 class Shape {
@@ -69,5 +69,29 @@ test('identity batches inherit parent state, isolate exceptions and respect tran
   assert.deepEqual(calls, [0.4, 0.4])
   handler.renderBatch = ({ ctx }) => { ctx.globalAlpha = 0; throw Error('failed batch') }
   assert.throws(() => pipeline.renderSiblings({ ctx }, [leaf(), leaf()]), /failed batch/)
+  assert.equal(ctx.globalAlpha, 0.8)
+})
+
+test('local batches apply each affine matrix once and restore shared styles after errors', () => {
+  const log = [], ctx = surface(log)
+  const pipeline = new CanvasPipeline()
+  const a = new Shape(2), b = new Shape(4)
+  b.localMatrix = { a: 0, b: -1, c: 2, d: 0, tx: 4, ty: -3 }
+  const handler = {
+    batchTransforms: 'local',
+    canBatch: () => true,
+    render() { assert.fail('expected a batch') },
+    renderBatch({ ctx }, nodes) {
+      ctx.globalAlpha = 0.6
+      forEachLocal(ctx, nodes, node => {
+        assert.equal(ctx.globalAlpha, 0.6)
+        ctx.globalAlpha = 0.2
+        if (node === b) throw Error('local draw')
+      })
+    }
+  }
+  pipeline.register(Shape, handler)
+  assert.throws(() => pipeline.renderSiblings({ ctx }, [a, b]), /local draw/)
+  assert.deepEqual(log, [[0.6, 2, 0, 0, 3, 2, 7], [0.6, 0, -1, 2, 0, 4, -3]])
   assert.equal(ctx.globalAlpha, 0.8)
 })

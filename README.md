@@ -453,8 +453,12 @@ exclusive). Direct `render` and `draw` still dispatch the node individually.
 
 A custom `renderNode` disables batching unless the pipeline option `canBatch`
 explicitly allows bypassing it. Canvas batches share one save/restore scope
-in parent coordinates. Non-identity local matrices and a per-node opacity
-callback use individual draws. Visibility and eligibility checks must be pure.
+in parent coordinates. By default non-identity local matrices use
+individual draws. To accept transformed leaves, implement `LocalBatch` with
+`readonly batchTransforms = 'local'` and apply each matrix in `renderBatch`.
+Use `forEachLocal(ctx, nodes, draw)` from `palka/canvas-pipeline` to inherit
+shared styles and isolate each local transform, including on exceptions.
+A per-node opacity callback still requires individual draws. Visibility and eligibility checks must be pure.
 
 The host updates transforms once before synchronous read-only traversals
 and owns frame scheduling. Refresh transforms after any intervening edits.

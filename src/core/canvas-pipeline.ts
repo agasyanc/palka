@@ -12,6 +12,27 @@ interface CanvasContext {
   readonly ctx: Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'transform' | 'globalAlpha'>
 }
 
+/** Opt in only when renderBatch applies each leaf's local matrix itself. */
+export interface LocalBatch {
+  readonly batchTransforms: 'local'
+}
+
+/** Share parent styles while isolating each draw in its own local coordinates. */
+export function forEachLocal<N extends { readonly localMatrix: MatrixData }>(
+  ctx: CanvasContext['ctx'], nodes: readonly N[], draw: (node: N) => void
+): void {
+  for (const node of nodes) {
+    const m = node.localMatrix
+    ctx.save()
+    try {
+      ctx.transform(m.a, m.b, m.c, m.d, m.tx, m.ty)
+      draw(node)
+    } finally {
+      ctx.restore()
+    }
+  }
+}
+
 export interface CanvasOptions<C, N> extends RenderOptions<C, N> {
   /** Multiplier for inherited alpha, in the range [0, 1]. */
   opacity?(context: C, node: N): number
@@ -27,11 +48,11 @@ export class CanvasPipeline<C extends CanvasContext = { ctx: CanvasRenderingCont
     this.opacity = options.opacity
   }
 
-  // Only identity leaves share the parent coordinate system and inherited alpha.
-  protected override canBatch(context: C, node: N): boolean {
+  protected override canBatch(context: C, node: N, handler: BatchRenderer<C, N> & Partial<LocalBatch>): boolean {
+    if (this.opacity || !super.canBatch(context, node, handler)) return false
+    if (handler.batchTransforms === 'local') return true
     const m = node.localMatrix
-    return !this.opacity && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 &&
-      m.tx === 0 && m.ty === 0 && super.canBatch(context, node)
+    return m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 && m.tx === 0 && m.ty === 0
   }
 
   protected override renderBatch(context: C, handler: BatchRenderer<C, N>, nodes: readonly N[]): void {

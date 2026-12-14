@@ -83,7 +83,7 @@ export class RenderPipeline<C, N extends Branch<N> = SceneNode, H extends Render
     return node.visible !== false && (!this.options.visible || this.options.visible(context, node))
   }
 
-  protected canBatch(context: C, node: N): boolean {
+  protected canBatch(context: C, node: N, _handler: BatchRenderer<C, N>): boolean {
     return this.options.canBatch?.(context, node) ?? !this.options.renderNode
   }
 
@@ -106,7 +106,7 @@ export class RenderPipeline<C, N extends Branch<N> = SceneNode, H extends Render
       const node = nodes[i]
       if (!this.visible(context, node)) continue
       const handler = node.children.length === 0 ? this.resolve(node) : undefined
-      if (supportsBatch<C, N>(handler) && this.canBatch(context, node) && handler.canBatch(context, node)) {
+      if (supportsBatch<C, N>(handler) && this.canBatch(context, node, handler) && handler.canBatch(context, node)) {
         if (pending !== handler) flush()
         pending = handler
         run ??= []
