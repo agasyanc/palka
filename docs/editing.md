@@ -1,0 +1,296 @@
+# Editing
+
+[Palka](../README.md) · [Data and geometry](data.md) · [Scene and rendering](scene.md) · [View and input](view.md)
+
+- [Tools](#tools)
+- [Selection](#selection)
+- [Operation targets](#operation-targets)
+- [Interactions](#interactions)
+- [Transform interactions](#transform-interactions)
+- [Interactive transforms](#interactive-transforms)
+- [Transform controls](#transform-controls)
+- [History](#history)
+
+## Tools
+
+`palka/tools` depends on `palka/events`. A `Tool<Context>` has a unique name,
+optional availability and synchronous activate/deactivate hooks. Editors own
+the context, input dispatch, shortcuts, rendering and tool instances.
+
+```js
+import { Tools } from 'palka/tools'
+
+const tools = new Tools(editor, [select, pen, hand])
+const stop = tools.watch('activate', (next, previous) => redraw(next, previous))
+const remove = tools.register(eyedropper)
+tools.activate('pen')
+const release = tools.temporary('hand')
+release()
+remove()
+stop()
+tools.dispose()
+```
+
+Call `tools.cancel()` to ask the current tool to abandon unfinished work.
+The optional `cancel(context)` hook returns true only when it cancelled an
+operation. Repeated calls should be safe. Cancellation preserves the active
+mode and any temporary holds. Switching tools calls `deactivate(context)`,
+which decides whether to commit or cancel pending work.
+
+The constructor activates the first available tool in the supplied list.
+An empty collection stays idle until activation. Registration returns a
+release function for that registration only. The collection emits
+`register`, `unregister`, `unavailable` and `activate`. The latter receives
+the new and previous tools, either of which may be null. Removing the active
+tool restores a held predecessor or falls back to the first available tool.
+Temporary releases are idempotent and can unwind out of order. An explicit
+choice supersedes pending releases, including a click on the held tool itself.
+
+## Selection
+
+`palka/selection` loads only `palka/events`. Membership uses object identity.
+Read the frozen `items` array or call `isSelected(item)` for a single lookup.
+Selecting the same members in a different order keeps the original order.
+A change of membership emits `change`. Selected scene nodes forward `update`.
+Each selection owns its subscriptions. Call `clear()` when closing a view.
+
+A diagram editor can keep its own shape records. Here the view subscribes to
+changes and the editor notifies the selection after a geometry edit.
+
+```js
+import { Selection } from 'palka/selection'
+import { Rectangle } from 'palka/geometry'
+
+class DiagramSelection extends Selection {
+  boundsOf(shape) { return shape.rect }
+}
+const a = { rect: new Rectangle(0, 0, 100, 100) }
+const b = { rect: new Rectangle(50, 50, 100, 100) }
+const selected = new DiagramSelection()
+const stop = selected.watch(['change', 'update'], () => console.log(selected.world_bbox))
+selected.select(a)
+selected.select(b, true) // add b
+a.rect.x = -20
+selected.invalidate()
+stop()
+selected.clear()
+```
+
+With a model that publishes its own events, override `watchItem(item)` to
+subscribe, call `this.invalidate()` when it changes and return an unsubscribe
+function. A reactive view can subscribe once and read `items` or `revision`.
+Keep stable object references across renders.
+
+A vector editor may select the unlocked children of a group in one step.
+
+```js
+import { Selection } from 'palka/selection'
+
+class VectorSelection extends Selection {
+  accepts(node) { return !node.locked && super.accepts(node) }
+  expand(node) {
+    return node.children.length ? node.children.filter(child => this.accepts(child)) : [node]
+  }
+}
+```
+
+`expand` also applies to deselection. Override `membersChanged()` for derived
+indexes needed by change listeners. After removing scene nodes, call
+`cleanOrphanedItems(root)` with a root that implements `contains(item)`.
+In TypeScript use `Selection<MyShape>` to specify the application's item type.
+
+## Operation targets
+
+`palka/targets` has no dependencies. Pass any iterable of objects or IDs.
+A diagram can move boxes directly while recording the routes their move changes.
+
+```js
+import { TargetResolver } from 'palka/targets'
+
+const move = new TargetResolver(box => [box, ...box.routes])
+const { direct, affected } = move.resolve(selected.items)
+transaction.begin(affected)
+for (const box of direct) box.move(delta)
+```
+
+Resolve before the first edit, including effects of modifiers that can change
+during the gesture. Both arrays preserve first occurrence using Set equality.
+An optional second callback follows dependencies of affected items transitively.
+Cycles are safe when callbacks return stable identities. A raster editor can use
+`TargetResolver<BrushStroke, Tile>` with a callback returning touched tiles.
+
+## Interactions
+
+A controller manages one synchronous edit at a time. Use a separate controller
+for each independent input stream. A slider can send numbers, a pen can send
+pressure samples, and a timeline can send timestamps. The module has no imports.
+
+```js
+import { InteractionController } from 'palka/interaction'
+
+const edits = new InteractionController()
+const original = layer.opacity
+edits.begin({
+  update(value) { layer.opacity = value },
+  commit() { saveOpacity(layer.opacity) },
+  cancel() { layer.opacity = original }
+})
+edits.update(0.5)
+edits.commit()
+```
+
+In TypeScript implement `Interaction<T>` and create an `InteractionController<T>`.
+The optional `begin()` hook runs after the controller accepts the edit.
+Starting another edit while active throws. A failed begin or update cancels
+the same run, so cancellation must handle partial setup. Commit and cancel
+detach the edit before invoking the callback, even if it throws. Idle updates
+and repeated completion calls do nothing. Call `cancel()` on teardown.
+The edit owns any preview, history and cleanup.
+
+Use `DragThreshold` from `palka/interaction` to distinguish a click from a drag.
+Create it once per gesture or call `reset()` on the next press. Pass the total
+distance from the press in the same units as the threshold. A drag starts
+strictly beyond the threshold and stays active even back at the starting point.
+
+```js
+import { DragThreshold } from 'palka/interaction'
+
+const drag = new DragThreshold(3)
+drag.update(3) // false
+drag.update(4) // true
+drag.update(0) // true
+```
+
+## Transform interactions
+
+`palka/transform` separates input calculation from applying a preview. This
+timeline editor shifts a clip from its initial time on each update.
+
+```js
+import { InteractionController } from 'palka/interaction'
+import { TransformInteraction } from 'palka/transform'
+
+const clip = { time: 12 }
+let start
+class ShiftClip extends TransformInteraction {
+  calculate(pixels) { return Number.isFinite(pixels) ? pixels / 100 : undefined }
+  apply(seconds) { clip.time = start + seconds }
+}
+const drag = new InteractionController()
+drag.begin(new ShiftClip({
+  begin() { start = clip.time },
+  cancel() { clip.time = start },
+  commit() { /* record the final time here if needed */ }
+}))
+drag.update(100)
+drag.update(250) // 14.5 seconds
+drag.cancel() // 12 seconds
+```
+
+In TypeScript extend `TransformInteraction<Input, Value>`. The supplied
+`TransformSession` owns the original state, any preview and optional history.
+Returning `undefined` skips an update. Zero is a valid result. The optional
+`beforeFirstApply` runs once before the first accepted value and `updated`
+runs after each application. Use the controller to cancel failed setup or
+updates. The session's optional `dispose` runs after commit or cancellation,
+including when either throws. A failed commit must handle its own recovery.
+
+## Interactive transforms
+
+Import `palka/preview` when you need interactive editing. Each step uses the
+original frame of each target. The optional module depends on `palka/geometry`.
+
+```js
+import { TransformPreview } from 'palka/preview'
+import { SceneNode } from 'palka/scene'
+import { Point } from 'palka/geometry'
+
+const node = new SceneNode()
+const drag = new TransformPreview([node])
+drag.translate(new Point(5, 0))
+drag.translate(new Point(12, 0))
+drag.commit() // x is 12
+```
+
+Use `cancel()` to restore the initial frames. A step emits `preview`, and
+commit emits `update` for changed nodes. The application owns history.
+For a single target use `new TransformFrame(node, initial, locks)`.
+An optional matching initial transform can come from a transaction.
+The optional locks control position, rotation and scale independently.
+`TransformFrame.current(node)?.start` gives the original transform while active.
+Pass a frame factory as the second argument to `TransformPreview` to specialize
+model updates or return `undefined` to skip a target.
+
+## Transform controls
+
+`palka/gizmo` depends on `palka/geometry`. Build a frame when the bounds or
+control layout changes. The renderer and hit tester can share that frame.
+
+```js
+import { TransformGizmo, TransformGizmoHitTester, nearestHandle } from 'palka/gizmo'
+
+const tester = new TransformGizmoHitTester()
+const frame = new TransformGizmo(bounds, { rotateOffset: 8 / zoom })
+const hit = tester.hitTest(frame, pointer, 5 / zoom)
+const stop = nearestHandle(gradientStops, pointer, 6 / zoom)
+```
+
+Bounds, pointer, offset and tolerance use the same coordinate system.
+Treat the frame and returned handles as read-only. Render the positions in
+`corners`, `sides` and `rotations` with any backend. Sides accept hits along
+the full edge. Corners and sides supply a normalized `pivot` for `scaleFromDrag`.
+For a width-only control use `{ corners: false, sides: ['w', 'e'], rotate: false, body: false }`.
+For custom controls, `nearestHandle` accepts objects with a Point-valued
+`position` and returns the original object or null. Earlier entries win ties.
+
+### Combining controls
+
+A `Gizmo<Query, Hit>` implements `hitTest(query)` and returns a hit or
+`null`. The standard 2D `GizmoQuery` contains `point`, `tolerance` and
+`zoom`. Custom queries can use other coordinates, such as a timeline or ray.
+
+```ts
+import { GizmoGroup, TransformGizmo, type GizmoQuery, type TransformHit } from 'palka/gizmo'
+
+type Query = GizmoQuery & { locked: boolean }
+const controls = new GizmoGroup<Query, TransformHit | 'origin'>([
+  { hitTest: q => q.point.distance(origin) <= q.tolerance ? 'origin' : null },
+  { gizmo: new TransformGizmo(bounds), enabled: q => !q.locked }
+])
+const hit = controls.hitTest({ point, tolerance: 5 / zoom, zoom, locked })
+```
+
+Groups can contain other groups. Entries are checked in order until the
+first non-null hit. Predicates run on each query that reaches their entry.
+The caller owns the controls and chooses their drawing order independently.
+
+## History
+
+`palka/history` imports `palka/events`. Map both names in browsers.
+Use `execute` for a new command and `record` for an edit already applied.
+Transactions take detached snapshots of plain data. Pass a custom equality
+function to Transaction for other snapshot formats.
+During an edit, `transaction.initialSnapshot(target)` returns the snapshot
+taken by `begin` or `undefined` for an untracked target. Treat it and all
+nested values as read-only. Undo uses the same data after commit.
+The lookup is cleared when the transaction ends or starts again.
+
+```js
+import { History, Transaction } from 'palka/history'
+
+const item = {
+  x: 0,
+  captureSnapshot() { return this.x },
+  applySnapshot(x) { this.x = x }
+}
+const history = new History()
+const drag = new Transaction()
+drag.begin([item])
+item.x = 42
+drag.commit(history)
+history.undo() // x is 0
+history.redo() // x is 42
+```
+
+Run `node examples/history.mjs` after building to see a drag, undo and redo
+using Point from the geometry module.

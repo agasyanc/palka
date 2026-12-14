@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Layers · Palka</title>
+  <link rel="stylesheet" href="./editor.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "palka/camera": "../../dist/camera.js",
+      "palka/canvas": "../../dist/canvas.js",
+      "palka/canvas-pipeline": "../../dist/canvas-pipeline.js",
+      "palka/dom": "../../dist/dom.js",
+      "palka/events": "../../dist/events.js",
+      "palka/frame": "../../dist/frame.js",
+      "palka/geometry": "../../dist/geometry.js",
+      "palka/history": "../../dist/history.js",
+      "palka/input": "../../dist/input.js",
+      "palka/registry": "../../dist/registry.js",
+      "palka/rendering": "../../dist/rendering.js",
+      "palka/scene": "../../dist/scene.js",
+      "palka/selection": "../../dist/selection.js",
+      "palka/viewport": "../../dist/viewport.js"
+    }
+  }
+  </script>
+</head>
+<body style="margin: 0; background: #f4f3ef">
+  <main style="max-width: 860px; margin: 8vh auto; padding: 16px">
+    <div id="editor"></div>
+  </main>
+  <script type="module">
+    import { mountEditor } from './editor.js'
+    mountEditor(document.querySelector('#editor'))
+  </script>
+</body>
+</html>

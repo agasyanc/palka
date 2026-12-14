@@ -1,0 +1,171 @@
+# Data and geometry
+
+[Palka](../README.md) · [Scene and rendering](scene.md) · [Editing](editing.md) · [View and input](view.md)
+
+- [Events](#events)
+- [Geometry](#geometry)
+- [Color](#color)
+- [Bézier curves](#bézier-curves)
+- [Path commands](#path-commands)
+- [Snapping and scaling](#snapping-and-scaling)
+
+## Events
+
+Palka provides independent modules for building editors. Import the events module
+from plain JavaScript, a UI component or a renderer. It has no DOM dependency.
+
+```js
+import { Watcher } from 'palka/events'
+
+const events = new Watcher()
+const disconnect = events.watch('update', redraw)
+events.fire('update', changedObject)
+disconnect()
+```
+
+A model can own a watcher or extend it. Values such as points and matrices need
+no shared superclass. Each view manages its own subscription. Callbacks run
+synchronously in subscription order. A batch coalesces repeated events, and
+membership events can preserve individual payloads.
+
+## Geometry
+
+`palka/geometry` exports Point, Line, Rectangle, Circle and Matrix. Circle accepts
+independent horizontal and vertical radii. Applications choose how to render
+these values or convert them into editable paths.
+
+```js
+import { Point, Rectangle } from 'palka/geometry'
+
+const bounds = new Rectangle(0, 0, 120, 80)
+const distance = bounds.a_b.distance(new Point(40, 10)) // 10
+```
+
+## Color
+
+`palka/color` accepts numeric RGB channels, hexadecimal CSS colors and
+rgb()/rgba() strings. HSL uses degrees and saturation and lightness in [0, 1].
+Contrast uses opaque RGB. Composite translucent colors first.
+
+```js
+import { Color, mixColors, contrastRatio } from 'palka/color'
+
+const paper = new Color('#fff')
+const ink = new Color('#0008')
+const visible = mixColors(ink, paper, ink.alpha)
+console.log(visible.toHexString(), contrastRatio(visible, paper))
+```
+
+## Bézier curves
+
+`palka/bezier` uses Point from `palka/geometry`. A BezierSegment has four
+points, with control points p1 and p2 between endpoints p0 and p3.
+The module evaluates and splits cubic curves, computes derivatives, extrema,
+curvature and approximate length and distance, and fits curves to samples.
+
+```js
+import { Point } from 'palka/geometry'
+import { arcSegments, cubicPoint, splitCubic } from 'palka/bezier'
+
+const [quarter] = arcSegments(new Point(), 100, 0, Math.PI / 2)
+const midpoint = cubicPoint(quarter, 0.5)
+const [left, right] = splitCubic(quarter, 0.5)
+```
+
+## Path commands
+
+`palka/geometry` exports two TypeScript interfaces with no runtime dependencies.
+A `PathSource` appends local coordinates to a `PathSink`. A complete contour
+starts with `moveTo`. A segment can continue from the current point.
+Use `closePath` for each closed subpath, including holes. The caller decides
+when to start a fresh drawing, transform, fill or stroke it.
+
+```ts
+import type { PathSink, PathSource } from 'palka/geometry'
+
+const arch: PathSource = {
+  writeTo(sink: PathSink) {
+    sink.moveTo(0, 0)
+    sink.quadraticCurveTo(10, 20, 20, 0)
+    sink.closePath()
+  }
+}
+
+const outline = new Path2D()
+arch.writeTo(outline)
+```
+
+A 2D context, an SVG writer or a mesh builder can consume the same commands.
+Implement `moveTo`, `lineTo`, `quadraticCurveTo`, `bezierCurveTo` and `closePath`
+on a custom sink. JavaScript consumers can pass matching objects directly.
+
+## Snapping and scaling
+
+`palka/snapping` has no runtime dependencies. Use it with numeric values
+such as timeline markers, opacity levels or rotation angles.
+
+```js
+import { snapValue, snapAngle } from 'palka/snapping'
+import { Point, Rectangle, scaleFromDrag } from 'palka/geometry'
+
+snapValue(4.96, [0, 5, 10], 0.1) // 5
+snapAngle(44, 15) // 45 degrees
+snapAngle(Math.PI / 3, Math.PI / 4) // π/4 radians
+
+const { factor, origin } = scaleFromDrag({
+  bounds: new Rectangle(0, 0, 100, 50),
+  pivot: new Point(-1, 0), // fixed left edge, dragging the right edge
+  delta: new Point(98, 0),
+  stops: [0, -1, 1, 2],
+  tolerance: 3
+}) // factor (2, 1), origin (0, 25)
+```
+
+`snapValue` uses the nearest stop strictly inside the tolerance. The first
+stop wins a tie. Omit tolerance for unlimited range. Empty stops leave the
+value unchanged. `snapAngle` uses the same units for both arguments and
+rounds halfway values toward positive infinity. A nonpositive or nonfinite
+step disables snapping. Angles retain their turn count.
+
+Pass the original bounds and total displacement in the same coordinate
+space to `scaleFromDrag`. Pivot coordinates are −1, 0 or 1. Zero leaves
+that axis fixed before applying `uniform`, which uses the larger absolute
+factor and preserves each sign. `centered` scales around the center using
+half spans. A positive tolerance enables scale snapping to factors
+`[0, -1, 1]` by default. Supply a distance in drawing units, for example
+`6 / zoom` for six screen pixels.
+
+### Direction and alignment
+
+```js
+import { Point, SnapResolver, snapDirection } from 'palka/geometry'
+
+const snap = new SnapResolver()
+snap.addPoint(new Point(100, 200), 'corner')
+snap.addY(0, 'baseline')
+snap.addLine(Point.zero(), new Point(1, 1), 'diagonal')
+
+const { point } = snap.snapPoint(new Point(98, 201), 6)
+const drag = snapDirection(new Point(9, 10), Math.PI / 4)
+const { delta, x, y, line } = snap.snapDelta([point], drag, 6)
+```
+
+Use radians for direction and the same coordinate system for all positions,
+deltas and tolerances. Keep registered points fixed while reusing the resolver.
+Pass the original sources and total drag on each update. Each axis aligns
+independently, even across different sources. Use `addX` or `addY` with a
+number for a guide or a Point for one-axis alignment with a reference point.
+Equal gaps favor the nearer perpendicular reference, then insertion order.
+
+An infinite line wins both axes if its projection is strictly closer than
+either axis match. Pass a source Point as the fourth argument to `addLine`
+to limit it to that instance. Matches expose `source`, `target` and optional
+caller `data`. A line match also includes its origin and unit direction.
+Only distances strictly below tolerance qualify.
+
+Reuse a resolver while dragging. Large target sets build sorted indexes lazily
+as queries accumulate. Call `snap.prepare()` to sort ahead of time. Adding a
+target invalidates only the affected axes. Pass temporary reference points as
+the fourth argument to `snapDelta`, e.g. `{ x: mirrorX, y: mirrorY }`. These
+apply to one query without changing the registered targets or their indexes.
+Create a new resolver when the fixed geometry changes.

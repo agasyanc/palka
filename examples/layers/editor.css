@@ -1,0 +1,55 @@
+.palka-demo {
+  color: #24233a;
+  background: white;
+  font: 15px/1.45 system-ui, sans-serif;
+  border: 1px solid #dcdbe1;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.palka-demo header, .palka-demo footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+}
+.palka-demo strong { margin-right: auto }
+.palka-demo button {
+  font: inherit;
+  color: inherit;
+  padding: 5px 12px;
+  background: #f1f0f7;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.palka-demo button:disabled { opacity: .42; cursor: default }
+.palka-demo button:hover:enabled { background: #e5e3fc }
+.palka-demo .stage {
+  position: relative;
+  height: clamp(280px, 52vh, 560px);
+  overflow: hidden;
+  background: radial-gradient(#d5d4db 1px, transparent 1px) 0 0 / 20px 20px #fafafc;
+}
+.palka-demo canvas { position: absolute; inset: 0; touch-action: none }
+.palka-demo .selection { pointer-events: none }
+.palka-demo .pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 4px;
+}
+.palka-demo .pin input {
+  width: 14em;
+  font: inherit;
+  border: 1px solid #b88e33;
+  border-radius: 6px;
+  padding: 4px;
+}
+.palka-demo .note {
+  background: #ffdf86;
+  box-shadow: 0 2px 6px #4b3b1a1f;
+}
+.palka-demo .note:hover:enabled { background: #ffd262 }
+.palka-demo footer { color: #565468; font-size: 14px }
