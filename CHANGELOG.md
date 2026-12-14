@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add the DOM-free palka/layout entry with PanelRegistry and availableArea.
+
 - Add Menu, MenuButton and ContextMenu with nested commands and keyboard navigation.
 
 - Add Popover and placePopover to palka/ui for element and coordinate anchors.

@@ -107,6 +107,7 @@ Each name below is a public subpath under `palka/`.
 | Measurements, paths and snapping | [Data and geometry](docs/data.md) | `geometry`, `bezier`, `color`, `snapping`, `events` |
 | Picking, traversal, caching and drawing | [Scene and rendering](docs/scene.md) | `scene`, `registry`, `rendering`, `canvas`, `canvas-pipeline` |
 | Selection, gestures and undo | [Editing](docs/editing.md) | `selection`, `targets`, `gizmo`, `tools`, `interaction`, `transform`, `preview`, `history` |
+| Panel commands and usable canvas bounds | [Workspace layout](docs/layout.md) | `layout` |
 | Cameras, pointers, resize and frames | [View and input](docs/view.md) | `camera`, `viewport`, `input`, `dom`, `frame` |
 
 The [extension guide](docs/extensions.md) explains what the application supplies for
