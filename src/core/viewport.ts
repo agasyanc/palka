@@ -1,3 +1,4 @@
+import type { RenderView } from 'palka/rendering'
 import { Camera } from 'palka/camera'
 import { Watcher } from 'palka/events'
 import { Point, Rectangle } from 'palka/geometry'
@@ -44,6 +45,17 @@ export class Viewport extends Watcher {
   get zoom(): number { return this.camera.zoom }
   get pan(): Point { return this.camera.pan }
   get rect(): Rectangle { return this.camera.visibleRect(this.w, this.h) }
+
+  /** Capture once per logical view, before drawing any of its layers. */
+  renderView(): RenderView {
+    return Object.freeze({
+      matrix: Object.freeze(this.camera.matrix),
+      rect: Object.freeze(this.rect),
+      zoom: this.zoom,
+      width: this.width,
+      height: this.height
+    })
+  }
 
   resize(width: number, height: number): void {
     if (!this.disconnect || (this.w === width && this.h === height)) return

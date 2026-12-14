@@ -1,5 +1,22 @@
 import { Registry, type ClassKey } from 'palka/registry'
 import type { Renderer, SceneNode } from './scene.js'
+import type { Matrix, Rectangle } from 'palka/geometry'
+
+/** One logical view shared by render passes, independent of backing resolution. */
+export interface RenderView {
+  /** World to logical screen coordinates. */
+  readonly matrix: Matrix
+  /** Visible world bounds, or null for an unbounded pass. */
+  readonly rect: Rectangle | null
+  readonly zoom: number
+  readonly width: number
+  readonly height: number
+}
+
+/** Optional base for view-aware renderers. Each pass owns its target and resources. */
+export interface RenderContext {
+  readonly view: RenderView
+}
 
 interface Branch<N> {
   readonly children: readonly N[]

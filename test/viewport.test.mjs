@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Viewport } from 'palka/viewport'
-import { Camera } from 'palka/camera'
+import { Camera, clipMatrix } from 'palka/camera'
 import { Point, Rectangle } from 'palka/geometry'
 
 test('two views can frame the same bounds independently without a surface', () => {
@@ -61,4 +61,29 @@ test('fit handles a point, a line and a subarea with a zoom ceiling', () => {
   view.fit(new Rectangle(10, 0, 0, 40), { area: new Rectangle(20, 30, 200, 200), maxZoom: 4 })
   assert.equal(view.zoom, 4)
   assert.deepEqual(view.toScreen(10, 20), new Point(120, 130))
+})
+
+test('one frozen view aligns Canvas and clip space across camera changes and resizes', () => {
+  const viewport = new Viewport({ width: 400, height: 200 })
+  viewport.camera.set(2, new Point(20, 40))
+  const view = viewport.renderView()
+  viewport.camera.set(3, Point.zero())
+  viewport.resize(800, 600)
+  assert.deepEqual(view.rect, new Rectangle(-10, -20, 200, 100))
+  assert.equal(view.zoom, 2)
+  assert.deepEqual([view.width, view.height], [400, 200])
+  const m = view.matrix
+  const projection = clipMatrix(m, view.width, view.height)
+  const x = 40, y = 55
+  assert.equal(m.a * x + m.tx, 100)
+  assert.equal(m.d * y + m.ty, 150)
+  assert.ok(Math.abs(projection[0] * x + projection[6] + 0.5) < 1e-6)
+  assert.ok(Math.abs(projection[4] * y + projection[7] + 0.5) < 1e-6)
+  assert.throws(() => { view.zoom = 4 }, TypeError)
+  assert.throws(() => { view.matrix.tx = 0 }, TypeError)
+  assert.throws(() => { view.rect.width = 0 }, TypeError)
+  const next = viewport.renderView()
+  assert.equal(next.zoom, 3)
+  assert.equal(next.width, 800)
+  assert.equal(next.matrix.tx, 0)
 })

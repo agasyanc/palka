@@ -375,6 +375,27 @@ const midpoint = cubicPoint(quarter, 0.5)
 const [left, right] = splitCubic(quarter, 0.5)
 ```
 
+## Render views
+
+Use `viewport.renderView()` once for all layers showing the same camera and
+logical size. The returned object, matrix and world bounds are frozen.
+Capture a new view after pan, zoom or resize. A minimap can use its own viewport.
+The optional `RenderContext` and `RenderView` types come from `palka/rendering`.
+A custom view may use `rect: null` to disable bounds culling.
+
+```ts
+const view = viewport.renderView()
+if (view.width && view.height) {
+  root.updateWorldMatrix()
+  const projection = clipMatrix(view.matrix, view.width, view.height)
+  geometry.render({ view, gl, projection }, root)
+  overlay.render({ view, ctx: surface.beginFrame(view.matrix) }, root)
+}
+```
+
+Here `clipMatrix` comes from `palka/camera`. Each pass controls its own buffer
+size and pixel density. The view matrix maps world units to logical pixels.
+
 ## Render pipeline
 
 `palka/rendering` depends on `palka/registry` at runtime. Create a pipeline
