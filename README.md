@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/viewport": "/palka/viewport.js",
     "palka/frame": "/palka/frame.js",
     "palka/dom": "/palka/dom.js",
     "palka/input": "/palka/input.js",
@@ -567,6 +568,42 @@ the new and previous tools, either of which may be null. Removing the active
 tool restores a held predecessor or falls back to the first available tool.
 Temporary releases are idempotent and can unwind out of order. An explicit
 choice supersedes pending releases, including a click on the held tool itself.
+
+## Viewport
+
+`palka/viewport` combines a camera with a logical viewing area. It uses
+`palka/camera`, `palka/geometry` and `palka/events`. It can run without a DOM,
+scene, input adapter, renderer or animation loop.
+
+```js
+import { Viewport } from 'palka/viewport'
+import { Rectangle } from 'palka/geometry'
+
+const view = new Viewport({ width: 800, height: 600 })
+view.fit(new Rectangle(0, 0, 320, 200), { padding: 20 })
+const visible = view.rect // world coordinates
+const pointer = view.toWorld(120, 80)
+```
+
+Each view gets its own camera by default. Pass `{ camera }` to share one.
+Use `center(point, zoom)` to place a world point at the view center. For
+a custom destination pass a local `area` to `fit`. A point keeps the current
+zoom unless you supply an `emptyExtent` in world units or a lower `maxZoom`.
+
+Call `view.resize(width, height)` when the logical size changes. Subscribe
+to `resize` for layout and `change` for redraws. The latter receives the view
+and the reason (`camera` or `resize`). Identical sizes are ignored. A display
+density change alone needs a buffer redraw by the surface adapter.
+
+```js
+const stop = view.watch('change', () => frames.request())
+// On unmount
+stop()
+view.destroy()
+```
+
+The host owns the frame scheduler and any subscriptions it creates.
+Destroying a view disconnects it from the camera, including a shared camera.
 
 ## Camera
 
