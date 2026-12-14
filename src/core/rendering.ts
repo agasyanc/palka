@@ -1,5 +1,5 @@
 import { Registry, type ClassKey } from 'palka/registry'
-import type { Renderer, SceneNode } from './scene.js'
+import type { BatchRenderer, Renderer, SceneNode } from './scene.js'
 import type { Matrix, Rectangle } from 'palka/geometry'
 
 /** One logical view shared by render passes, independent of backing resolution. */
@@ -26,8 +26,15 @@ interface Branch<N> {
 export interface RenderOptions<C, N> {
   /** Additional per-view test. A miss excludes the entire branch. */
   visible?(context: C, node: N): boolean
+  /** Approve bypassing a custom renderNode for a batchable leaf. */
+  canBatch?(context: C, node: N): boolean
   /** Replace the default draw-then-children order for a visible node. */
   renderNode?(context: C, node: N): void
+}
+
+function supportsBatch<C, N extends object>(handler: Renderer<C, N> | undefined): handler is BatchRenderer<C, N> {
+  return !!handler && 'renderBatch' in handler && typeof handler.renderBatch === 'function' &&
+    'canBatch' in handler && typeof handler.canBatch === 'function'
 }
 
 /** One registry per pipeline. Context and traversal state belong to the current call. */
@@ -48,7 +55,7 @@ export class RenderPipeline<C, N extends Branch<N> = SceneNode, H extends Render
 
   /** Visit a subtree. A group without a handler still contributes its children. */
   render(context: C, node: N): void {
-    if (node.visible === false || (this.options.visible && !this.options.visible(context, node))) return
+    if (!this.visible(context, node)) return
     this.renderNode(context, node)
   }
 
@@ -69,7 +76,46 @@ export class RenderPipeline<C, N extends Branch<N> = SceneNode, H extends Render
   }
 
   renderChildren(context: C, node: N): void {
-    const children = node.children
-    for (let i = 0; i < children.length; i++) this.render(context, children[i])
+    if (node.children.length) this.renderSiblings(context, node.children)
+  }
+
+  private visible(context: C, node: N): boolean {
+    return node.visible !== false && (!this.options.visible || this.options.visible(context, node))
+  }
+
+  protected canBatch(context: C, node: N): boolean {
+    return this.options.canBatch?.(context, node) ?? !this.options.renderNode
+  }
+
+  protected renderBatch(context: C, handler: BatchRenderer<C, N>, nodes: readonly N[]): void {
+    handler.renderBatch(context, nodes)
+  }
+
+  /** Render a range of siblings in their parent's context. Never sort or cross a branch. */
+  renderSiblings(context: C, nodes: readonly N[], start = 0, end = nodes.length): void {
+    let pending: BatchRenderer<C, N> | undefined
+    let run: N[] | undefined
+    const flush = () => {
+      if (!pending || !run) return
+      if (run.length === 1) this.renderNode(context, run[0])
+      else this.renderBatch(context, pending, run)
+      run.length = 0
+      pending = undefined
+    }
+    for (let i = start; i < end; i++) {
+      const node = nodes[i]
+      if (!this.visible(context, node)) continue
+      const handler = node.children.length === 0 ? this.resolve(node) : undefined
+      if (supportsBatch<C, N>(handler) && this.canBatch(context, node) && handler.canBatch(context, node)) {
+        if (pending !== handler) flush()
+        pending = handler
+        run ??= []
+        run.push(node)
+      } else {
+        flush()
+        this.renderNode(context, node)
+      }
+    }
+    flush()
   }
 }

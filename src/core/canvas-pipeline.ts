@@ -1,6 +1,6 @@
 import { RenderPipeline, type RenderOptions } from 'palka/rendering'
 import type { MatrixData } from 'palka/geometry'
-import type { Renderer, SceneNode } from './scene.js'
+import type { BatchRenderer, Renderer, SceneNode } from './scene.js'
 
 interface CanvasBranch<N> {
   readonly children: readonly N[]
@@ -25,6 +25,22 @@ export class CanvasPipeline<C extends CanvasContext = { ctx: CanvasRenderingCont
   constructor(options: CanvasOptions<C, N> = {}) {
     super(options)
     this.opacity = options.opacity
+  }
+
+  // Only identity leaves share the parent coordinate system and inherited alpha.
+  protected override canBatch(context: C, node: N): boolean {
+    const m = node.localMatrix
+    return !this.opacity && m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 &&
+      m.tx === 0 && m.ty === 0 && super.canBatch(context, node)
+  }
+
+  protected override renderBatch(context: C, handler: BatchRenderer<C, N>, nodes: readonly N[]): void {
+    context.ctx.save()
+    try {
+      super.renderBatch(context, handler, nodes)
+    } finally {
+      context.ctx.restore()
+    }
   }
 
   /** Subclasses can replay the branch with an alternate local transform. */

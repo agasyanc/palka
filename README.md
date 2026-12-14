@@ -443,6 +443,19 @@ a handler throws. The optional opacity callback multiplies inherited alpha
 per draw. Omit it if your handlers already apply opacity. A custom renderNode
 runs in local coordinates. Direct draw skips this scope.
 
+For ordered batching, extend `BatchRenderer` from `palka/scene`. Implement
+`render` for single nodes, `canBatch(context, node)` for eligible leaves and
+`renderBatch(context, nodes)` for runs of two or more visible siblings with
+the same handler. Consume the borrowed array synchronously. Preserve paint
+order and split incompatible styles inside the handler. Both `renderChildren`
+and `renderSiblings(context, siblings, start, end)` support batches (end is
+exclusive). Direct `render` and `draw` still dispatch the node individually.
+
+A custom `renderNode` disables batching unless the pipeline option `canBatch`
+explicitly allows bypassing it. Canvas batches share one save/restore scope
+in parent coordinates. Non-identity local matrices and a per-node opacity
+callback use individual draws. Visibility and eligibility checks must be pure.
+
 The host updates transforms once before synchronous read-only traversals
 and owns frame scheduling. Refresh transforms after any intervening edits.
 For an already ordered list from a spatial index, call `draw` directly for

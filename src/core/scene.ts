@@ -261,6 +261,12 @@ export abstract class Renderer<Context, Node extends object = SceneNodeLike, Out
   abstract render(context: Context, node: Node): Output
 }
 
+/** Opt in to ordered sibling runs. The nodes array is borrowed for this call only. */
+export abstract class BatchRenderer<C, N extends object = SceneNodeLike> extends Renderer<C, N> {
+  abstract canBatch(context: C, node: N): boolean
+  abstract renderBatch(context: C, nodes: readonly N[]): void
+}
+
 /** The query defines the coordinate system and tolerance. Null means a miss. */
 export abstract class HitTester<Query, Node extends object = SceneNodeLike, Hit = Node> {
   abstract test(query: Query, node: Node): Hit | null

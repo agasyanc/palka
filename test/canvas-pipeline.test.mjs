@@ -45,3 +45,29 @@ test('restores nested state on failure and leaves direct dispatch untransformed'
   assert.throws(() => pipeline.draw({ ctx }, child), /paint/)
   assert.equal(log.length, 2)
 })
+
+test('identity batches inherit parent state, isolate exceptions and respect transforms and opacity', () => {
+  const log = [], ctx = surface(log)
+  const leaf = () => Object.assign(new Shape(0), { localMatrix: { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 } })
+  const parent = new Shape(8, leaf(), leaf(), new Shape(9), leaf(), leaf())
+  const calls = []
+  const handler = {
+    canBatch: () => true,
+    render({ ctx }) { calls.push(ctx.globalAlpha) },
+    renderBatch({ ctx }, nodes) { calls.push([ctx.globalAlpha, nodes.length]); ctx.globalAlpha = 0 }
+  }
+  const pipeline = new CanvasPipeline()
+  pipeline.register(Shape, handler)
+  pipeline.render({ ctx }, parent)
+  assert.deepEqual(calls, [0.8, [0.8, 2], 0.8, [0.8, 2]])
+  assert.deepEqual(log.map(entry => entry[5]), [8, 9])
+  assert.equal(ctx.globalAlpha, 0.8)
+  const faded = new CanvasPipeline({ opacity: () => 0.5 })
+  faded.register(Shape, handler)
+  calls.length = 0
+  faded.renderSiblings({ ctx }, [leaf(), leaf()])
+  assert.deepEqual(calls, [0.4, 0.4])
+  handler.renderBatch = ({ ctx }) => { ctx.globalAlpha = 0; throw Error('failed batch') }
+  assert.throws(() => pipeline.renderSiblings({ ctx }, [leaf(), leaf()]), /failed batch/)
+  assert.equal(ctx.globalAlpha, 0.8)
+})

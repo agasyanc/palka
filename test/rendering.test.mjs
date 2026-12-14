@@ -56,3 +56,38 @@ test('independent pipelines can render the same subtree with different output an
   assert.deepEqual(text, ['a', 'A'])
   assert.deepEqual(queue, [['paint', 'A']])
 })
+
+test('runs preserve order, filter visibility and stop at a different handler, branch or ineligible leaf', () => {
+  const pipeline = new RenderPipeline({ visible: (_, n) => n.id !== 'far' })
+  const batch = {
+    ...record,
+    canBatch: (_, n) => n.id !== 'special',
+    renderBatch(log, nodes) { log.push(nodes.map(n => n.id).join('')) }
+  }
+  pipeline.register(Item, batch)
+  pipeline.register(Child, { ...batch })
+  const log = []
+  pipeline.renderSiblings(log, [new Item('skip'), new Item('a'), new Item('far'), new Item('b'),
+    new Child('c'), new Child('d'), new Item('e'), new Item('special'), new Item('f'),
+    new Item('g', new Item('h'), new Item('i')), new Item('j'), new Item('k'), new Item('skip')], 1, 12)
+  assert.deepEqual(log, ['ab', 'cd', 'e', 'special', 'f', 'g', 'hi', 'jk'])
+})
+
+test('custom draws require explicit consent and nested calls have independent runs', () => {
+  for (const allow of [false, true]) {
+    const log = []
+    const pipeline = new RenderPipeline({
+      renderNode(log, node) { log.push(node.id) },
+      canBatch: allow ? () => true : undefined
+    })
+    pipeline.register(Item, {
+      ...record, canBatch: () => true,
+      renderBatch(log, nodes) {
+        if (nodes[0].id === 'a') pipeline.renderSiblings(log, [new Item('c'), new Item('d')])
+        log.push(nodes.map(n => n.id).join(''))
+      }
+    })
+    pipeline.renderSiblings(log, [new Item('a'), new Item('b')])
+    assert.deepEqual(log, allow ? ['cd', 'ab'] : ['a', 'b'])
+  }
+})
