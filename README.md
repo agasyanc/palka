@@ -611,6 +611,29 @@ gl.uniformMatrix3fv(location, false, projection)
 In a vertex shader multiply the column vector `vec3(position, 1.0)` by the
 uniform mat3 on the left. Reuse the output buffer across frames.
 
+### Camera controls
+
+`CameraControls` accepts local screen positions from any input adapter.
+Choose the gesture mode on press. The host draws the optional world-space
+`zoomBox` and chooses the destination area for a completed box.
+
+```js
+import { CameraControls } from 'palka/camera'
+
+const controls = new CameraControls(camera)
+function down(input) { controls.begin(input.modifiers.primary ? 'zoom' : 'pan', input) }
+function drag(input) { controls.move(input) }
+function up(input) {
+  const bounds = controls.end(input, input.modifiers.shift ? 1 / 1.5 : 1.5)
+  if (bounds) camera.fit(bounds, area)
+}
+function wheel(input) { controls.wheel(input, input.modifiers.ctrl ? 'zoom' : 'pan') }
+```
+
+Redraw the preview on drag, release and cancellation. Call `controls.cancel()`
+on interruption. Panning is immediate. The optional `horizontal` wheel mode
+redirects vertical-only scrolling to the horizontal axis.
+
 ## Input
 
 `palka/input` exports the TypeScript types `InputEvent<Target>`, `InputType`,

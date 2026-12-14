@@ -109,3 +109,5 @@ export function clipMatrix(matrix: Matrix, width: number, height: number, out: F
   out[8] = 1
   return out
 }
+
+export { CameraControls, type CameraControlsOptions } from './camera_controls.js'
