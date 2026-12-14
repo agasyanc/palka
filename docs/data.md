@@ -4,6 +4,7 @@
 
 - [Events](#events)
 - [Geometry](#geometry)
+- [Spatial queries](#spatial-queries)
 - [Color](#color)
 - [Bézier curves](#bézier-curves)
 - [Path commands](#path-commands)
@@ -40,6 +41,35 @@ import { Point, Rectangle } from 'palka/geometry'
 const bounds = new Rectangle(0, 0, 120, 80)
 const distance = bounds.a_b.distance(new Point(40, 10)) // 10
 ```
+
+## Spatial queries
+
+Use `SpatialIndex` for repeated searches over stable geometry. A whiteboard can
+keep cards in paint order and query the visible area or a pointer location.
+
+```js
+import { Rectangle, SpatialIndex } from 'palka/geometry'
+
+const cards = [
+  { title: 'Draft', bounds: new Rectangle(0, 0, 80, 60) },
+  { title: 'Review', bounds: new Rectangle(40, 30, 80, 60) }
+]
+const index = new SpatialIndex(cards, card => card.bounds)
+const visible = index.query(new Rectangle(0, 0, 300, 200))
+const hits = index.query(new Rectangle(50, 40, 0, 0))
+const top = hits.at(-1) // Review
+```
+
+Queries include touching edges and preserve duplicates. Bounds are copied and
+items keep their identity. Rebuild after geometry, membership or order changes.
+Keep the query and bounds in the same coordinate system.
+
+For a custom shape, `index.visit(box => overlaps(box), item => draw(item))`
+avoids creating a result array. A rejected box skips the whole branch, so the
+test must accept any box that could contain a match. Do exact shape tests in
+the item callback. Adjacent entries share bounds in a balanced hierarchy.
+Queries work best when neighbours are close together. In the worst case they
+visit every entry.
 
 ## Color
 
