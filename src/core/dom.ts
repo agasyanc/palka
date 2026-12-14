@@ -172,3 +172,5 @@ export class DomInput<T = unknown> {
     this.cancel('dispose')
   }
 }
+
+export { observeSurface, surfaceMetrics, type SurfaceMetrics } from './surface.js'

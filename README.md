@@ -723,3 +723,25 @@ Capture redirects subsequent events to the surface. For picking during a drag
 use geometric hit testing or the initial target on `input.pointer.start`.
 Pass `modifiers` as a snapshot or a function of the native event to override
 the default Control primary key.
+
+### Surface dimensions
+
+Use `observeSurface` from `palka/dom` on the layout container. It reports
+CSS size and integer buffer dimensions on resize or display density changes.
+Keep input and Camera in CSS units. Scale Canvas drawing by the effective
+ratios or set the WebGL viewport to the buffer dimensions. For a fixed output
+scale use `surfaceMetrics(width, height, ratio)`. Physical print DPI belongs
+to the document or export settings.
+
+```js
+const stop = observeSurface(host, size => {
+  canvas.style.width = size.width + 'px'
+  canvas.style.height = size.height + 'px'
+  canvas.width = size.pixelWidth
+  canvas.height = size.pixelHeight
+  ctx.setTransform(size.pixelRatioX, 0, 0, size.pixelRatioY, 0, 0)
+  draw()
+})
+// On unmount
+stop()
+```
