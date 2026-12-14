@@ -1,4 +1,5 @@
 import { Control } from './control.js'
+export * from './slider.js'
 export * from './fields.js'
 
 interface Existing<E> {

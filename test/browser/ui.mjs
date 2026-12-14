@@ -183,3 +183,93 @@ test('existing input keeps its label and position across mounts and cancels inva
   })
   assert.deepEqual(result, ['30', '15', true, ['cancel', { type: 'set', value: 15 }]])
 })
+
+test('slider groups native keys, restores previews and exposes an accessible value', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.log = []
+    window.slider = new ui.Slider({
+      label: 'Opacity', value: 50, step: 0.5, showValue: true, format: n => n + '%',
+      onBegin: n => log.push(['begin', n]), onPreview: n => log.push(['preview', n]),
+      onCommit: n => log.push(['commit', n]), onCancel: n => log.push(['cancel', n])
+    })
+    document.querySelector('form').append(slider.root)
+  })
+  const range = page.getByRole('slider', { name: 'Opacity', exact: true })
+  const events = () => page.evaluate(() => log.splice(0))
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  assert.equal(await range.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle === 'solid'), true)
+  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down('ArrowRight')
+  assert.equal(await page.evaluate(() => slider.sync(12)), false)
+  assert.equal(await range.getAttribute('aria-valuetext'), '51%')
+  assert.deepEqual(await events(), [['begin', 50], ['preview', 50.5], ['preview', 51]])
+  await page.keyboard.up('ArrowRight')
+  assert.deepEqual(await events(), [['commit', 51]])
+  await page.keyboard.down('ArrowLeft')
+  await page.keyboard.press('Escape')
+  await page.keyboard.down('ArrowLeft')
+  await page.keyboard.up('ArrowLeft')
+  assert.deepEqual(await events(), [['begin', 51], ['preview', 50.5], ['cancel', 51]])
+  assert.equal(await range.inputValue(), '51')
+  await range.press('Home')
+  await range.press('End')
+  assert.deepEqual(await events(), [['begin', 51], ['preview', 0], ['commit', 0], ['begin', 0], ['preview', 100], ['commit', 100]])
+  for (const forcedColors of ['none', 'active']) {
+    await page.emulateMedia({ forcedColors })
+    assert.deepEqual(await page.evaluate(async () => (await axe.run(document)).violations.map(v => v.id)), [])
+  }
+  const { x, y, width, height } = await range.boundingBox()
+  assert.ok(height >= 24)
+  await page.mouse.move(x + width * .3, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width * .5, y + height / 2)
+  await page.keyboard.press('Escape')
+  await page.mouse.move(x + width * .7, y + height / 2)
+  await page.mouse.up()
+  assert.equal(await range.inputValue(), '100')
+  assert.deepEqual((await events()).map(e => e[0]), ['begin', 'preview', 'preview', 'cancel'])
+  await page.mouse.down()
+  await page.mouse.move(x - 20, y)
+  await page.mouse.up()
+  assert.deepEqual((await events()).map(e => e[0]), ['begin', 'preview', 'preview', 'commit'])
+  await page.keyboard.down('ArrowRight')
+  await page.evaluate(() => slider.destroy())
+  await page.keyboard.up('ArrowRight')
+  await range.press('End')
+  assert.deepEqual(await events(), [['begin', 0], ['preview', 0.5], ['cancel', 0]])
+})
+
+test('attached range supports change alone, blur, cancellation and repeated mounting', async t => {
+  const page = await fieldsPage(t)
+  const result = await page.evaluate(() => {
+    const element = document.createElement('input')
+    element.type = 'range'
+    element.value = '20'
+    element.setAttribute('aria-label', 'Volume')
+    document.querySelector('form').append(element)
+    const log = []
+    const options = { element, onPreview: n => log.push('preview ' + n),
+      onCommit: n => log.push('commit ' + n), onCancel: n => log.push('cancel ' + n) }
+    new ui.Slider(options).destroy()
+    const slider = new ui.Slider(options)
+    const send = type => element.dispatchEvent(new Event(type))
+    element.value = '40'
+    send('change')
+    element.value = '50'
+    send('input')
+    send('blur')
+    send('change')
+    element.value = '80'
+    send('input')
+    send('pointercancel')
+    send('change')
+    element.value = '60'
+    send('input')
+    slider.disabled = true
+    return [slider.root === element, element.value, log]
+  })
+  assert.deepEqual(result, [true, '50', ['preview 40', 'commit 40', 'preview 50', 'commit 50',
+    'preview 80', 'cancel 50', 'preview 60', 'cancel 50']])
+})

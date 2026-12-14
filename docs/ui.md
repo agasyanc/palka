@@ -167,3 +167,35 @@ Blur and Enter finish the edit. Invalid numbers, Escape, interrupted drags and
 a nonnumeric draft and finish the host transaction itself. Use `sync(value)` to
 refresh from the model. A false return means the editor must resolve the pending
 draft before replacing it. Dispose controls at unmount.
+
+## Slider
+
+Use a native range for one bounded numeric value. This example previews an effect
+on an image and saves the setting only when the gesture ends.
+
+```js
+import { Slider } from 'palka/ui'
+
+const image = document.querySelector('img')
+const preview = px => { image.style.filter = `blur(${px}px)` }
+const blur = new Slider({
+  label: 'Blur', min: 0, max: 8, step: 0.5, value: 0,
+  showValue: true, format: px => `${px} px`,
+  onPreview: preview,
+  onCommit: px => console.log('Save blur', px),
+  onCancel: preview
+})
+document.querySelector('#controls').append(blur.root)
+```
+
+The browser handles arrows, Home, End and track clicks. A held key or a drag
+produces one `onBegin(initial)`, previews and one commit on release. Blur also
+commits. Escape during an edit, pointer cancellation, disabling or destroying the
+control restores the initial value and calls `onCancel(initial)`. Restore any
+external preview there. Use `sync(number)` for model updates. It returns false
+during an edit and never fires callbacks.
+
+`format` supplies the accessible value text and the optional visible readout.
+For precise input, place a separately labelled NumberInput beside the slider.
+For existing markup pass `{ element }` with a labelled range input. The host
+keeps its layout and owns any readout. Call `destroy()` on unmount.

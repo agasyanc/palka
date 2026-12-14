@@ -89,8 +89,24 @@
   }
   :where(.palka-field, .palka-input)[hidden] { display: none; }
 
+  :where(.palka-slider) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--palka-gap, .375rem);
+    min-inline-size: 0;
+  }
+  :where(.palka-range) {
+    min-block-size: 24px;
+    min-inline-size: 24px;
+    accent-color: var(--palka-accent, auto);
+  }
+  :where(.palka-range):focus-visible {
+    outline: 2px solid var(--palka-focus, CanvasText);
+    outline-offset: 2px;
+  }
+
   @media (forced-colors: active) {
     :where(.palka-button[aria-pressed=true]) { outline: 3px double ButtonText; outline-offset: -4px; }
-    :where(.palka-button, .palka-check):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+    :where(.palka-button, .palka-check, .palka-range):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
   }
 }
