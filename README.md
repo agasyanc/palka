@@ -28,6 +28,7 @@ public names before loading the application.
   "imports": {
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
+    "palka/frame": "/palka/frame.js",
     "palka/dom": "/palka/dom.js",
     "palka/input": "/palka/input.js",
     "palka/camera": "/palka/camera.js",
@@ -723,6 +724,30 @@ Capture redirects subsequent events to the surface. For picking during a drag
 use geometric hit testing or the initial target on `input.pointer.start`.
 Pass `modifiers` as a snapshot or a function of the native event to override
 the default Control primary key.
+
+### Frame scheduling
+
+Use one scheduler per independently updated view. A renderer and a UI panel
+can each subscribe to the same model and draw at most once per scheduled frame.
+Palka's core does not require specific controls or a UI framework.
+
+```js
+import { FrameScheduler } from 'palka/frame'
+
+const frames = new FrameScheduler(() => draw(model))
+const stop = model.watch('update', () => frames.request())
+frames.renderNow() // initial draw, also useful after resizing a canvas
+
+// On unmount
+stop()
+frames.destroy()
+```
+
+Repeated `request()` calls share one pending frame. A request made while drawing
+schedules the next frame. Use `cancel()` to drop a pending draw, `renderNow()`
+to replace it with an immediate draw, and `destroy()` to stop permanently.
+The optional second constructor argument supplies `requestAnimationFrame`
+and `cancelAnimationFrame` for another window, a custom loop or tests.
 
 ### Surface dimensions
 
