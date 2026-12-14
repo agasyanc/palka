@@ -28,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:ui
       - run: npm run check:package
       - run: npm run pack:npm
 
@@ -61,7 +62,7 @@ jobs:
           mkdir -p _site/docs/assets _site/dist
           cp index.html LICENSE _site/
           cp docs/assets/palka-light.png _site/docs/assets/
-          cp dist/*.js _site/dist/
+          cp dist/*.js dist/ui.css _site/dist/
           cp -R examples _site/
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:

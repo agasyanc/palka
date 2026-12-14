@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Compose render layers and query stable geometry with a spatial index.
+- Add native Button, Toggle and Checkbox in `palka/ui`, with optional `palka/ui.css`.
+
 ## 1.1.0
 
 - Add renderer-independent edge scrolling with `AutoPan` in `palka/camera`.

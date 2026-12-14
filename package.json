@@ -38,7 +38,9 @@
     "dist/input.js",
     "dist/camera.js",
     "dist/tools.js",
-    "dist/types"
+    "dist/types",
+    "dist/ui.js",
+    "dist/ui.css"
   ],
   "exports": {
     "./events": {
@@ -132,17 +134,25 @@
     "./scene": {
       "types": "./dist/types/scene.d.ts",
       "import": "./dist/scene.js"
-    }
+    },
+    "./ui": {
+      "types": "./dist/types/ui.d.ts",
+      "import": "./dist/ui.js"
+    },
+    "./ui.css": "./dist/ui.css"
   },
   "scripts": {
-    "build": "tsc && esbuild events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts preview=src/core/preview.ts selection=src/core/selection.ts targets=src/core/targets.ts interaction=src/core/interaction.ts transform=src/core/transform.ts viewport=src/core/viewport.ts canvas=src/core/canvas.ts rendering=src/core/rendering.ts canvas-pipeline=src/core/canvas-pipeline.ts frame=src/core/frame.ts dom=src/core/dom.ts input=src/core/input.ts camera=src/core/camera.ts tools=src/core/tools.ts gizmo=src/core/gizmo.ts snapping=src/core/snapping.ts registry=src/core/registry.ts --external:palka/camera --external:palka/rendering --external:palka/input --external:palka/events --external:palka/registry --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist",
+    "build": "tsc && esbuild ui=src/core/ui.ts events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts preview=src/core/preview.ts selection=src/core/selection.ts targets=src/core/targets.ts interaction=src/core/interaction.ts transform=src/core/transform.ts viewport=src/core/viewport.ts canvas=src/core/canvas.ts rendering=src/core/rendering.ts canvas-pipeline=src/core/canvas-pipeline.ts frame=src/core/frame.ts dom=src/core/dom.ts input=src/core/input.ts camera=src/core/camera.ts tools=src/core/tools.ts gizmo=src/core/gizmo.ts snapping=src/core/snapping.ts registry=src/core/registry.ts --external:palka/camera --external:palka/rendering --external:palka/input --external:palka/events --external:palka/registry --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist && node -e \"require('node:fs').copyFileSync('src/core/ui.css','dist/ui.css')\"",
     "test": "npm run build && node --test test/*.test.mjs",
     "check:package": "node scripts/check-package.mjs",
     "pack:npm": "npm run build && node scripts/pack-npm.mjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "test:ui": "node --test test/browser/ui.mjs"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
     "esbuild": "0.25.12",
+    "playwright-core": "1.66.0",
     "typescript": "^5.7.2"
   }
 }

@@ -10,7 +10,7 @@ Build a 2D editor from independent ES modules. Use a single geometry function, a
 to an existing model, or share a scene between several views. Palka ships TypeScript
 declarations and has no runtime package dependencies.
 
-[**Try Palka in your browser →**](https://agasyanc.github.io/palka/) · [First editor](docs/first-editor.md) · [Examples](#examples) · [Module guide](#module-guide) · [Extensions](docs/extensions.md)
+[**Try Palka in your browser →**](https://agasyanc.github.io/palka/) · [First editor](docs/first-editor.md) · [Examples](#examples) · [Module guide](#module-guide) · [Extensions](docs/extensions.md) · [UI controls](docs/ui.md)
 
 [![CI](https://github.com/agasyanc/palka/actions/workflows/ci.yml/badge.svg)](https://github.com/agasyanc/palka/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/agasyanc/palka)](https://github.com/agasyanc/palka/releases)

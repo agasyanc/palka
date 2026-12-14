@@ -1,0 +1,52 @@
+/* Optional. Declare the palka layer before application utilities to let them win. */
+@layer palka {
+  :where(.palka-button, .palka-checkbox) {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--palka-gap, .375rem);
+    min-block-size: var(--palka-control-height, 2rem);
+    font: inherit;
+    color: var(--palka-text, CanvasText);
+  }
+
+  :where(.palka-button) {
+    justify-content: center;
+    min-inline-size: var(--palka-control-height, 2rem);
+    padding: .125rem var(--palka-padding, .5rem);
+    border: 1px solid var(--palka-border, currentColor);
+    border-radius: var(--palka-radius, .375rem);
+    background: var(--palka-surface, Canvas);
+  }
+
+  :where(.palka-button[aria-pressed=true]) {
+    background: var(--palka-accent, Highlight);
+    color: var(--palka-on-accent, HighlightText);
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
+
+  :where(.palka-check) {
+    accent-color: var(--palka-accent, auto);
+    min-inline-size: 1rem;
+    min-block-size: 1rem;
+  }
+
+  :where(.palka-checkbox > label) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--palka-control-height, 2rem);
+  }
+
+  :where(.palka-check, .palka-button):focus-visible {
+    outline: 2px solid var(--palka-focus, CanvasText);
+    outline-offset: 2px;
+  }
+
+  :where(.palka-button, .palka-check):disabled { opacity: .6; }
+  :where(.palka-button, .palka-checkbox, .palka-check)[hidden] { display: none; }
+
+  @media (forced-colors: active) {
+    :where(.palka-button[aria-pressed=true]) { outline: 3px double ButtonText; outline-offset: -4px; }
+    :where(.palka-button, .palka-check):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  }
+}

@@ -33,7 +33,8 @@ try {
   }
 
   execFileSync(process.execPath, [join(root, 'examples/board.mjs')], { cwd: dir, stdio: 'inherit' })
-  const entries = Object.keys(pkg.exports).map(key => name + key.slice(1))
+  assert.deepEqual(readFileSync(join(root, 'dist/ui.css')), readFileSync('src/core/ui.css'))
+  const entries = Object.keys(pkg.exports).filter(key => key !== './ui.css').map(key => name + key.slice(1))
   const imports = entries.map((name, i) => `export * as entry${i} from '${name}'`).join('\n')
   writeFileSync(join(dir, 'consumer.ts'), imports)
   execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--strict', '--noEmit',
