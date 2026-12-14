@@ -135,9 +135,11 @@ export class Popover {
     const anchor = typeof source === 'function' ? source() : isElement(source) ? source.getBoundingClientRect() : source
     if (!anchor) { this.close('anchor-removed'); return }
     const el = this.element, win = el.ownerDocument.defaultView!
+    const doc = el.ownerDocument
+    const viewport = doc.compatMode === 'CSS1Compat' ? doc.documentElement : doc.body
     const bound = this.options.boundary
     const boundary = typeof bound === 'function' ? bound() : bound?.getBoundingClientRect() ??
-      { x: 0, y: 0, width: win.innerWidth, height: win.innerHeight }
+      { x: 0, y: 0, width: viewport.clientWidth, height: viewport.clientHeight }
     const style = el.style
     const options = {
       anchor, boundary, placement: this.options.placement, offset: this.options.offset,
@@ -149,9 +151,10 @@ export class Popover {
     const key = horizontal ? 'maxHeight' : 'maxWidth'
     const limit = placePopover({ ...options, size: { width: 0, height: 0 } })[key] + 'px'
     if (style[key] !== limit) style[key] = limit
+    const rect = el.getBoundingClientRect()
     const size = {
-      width: el.scrollWidth + el.offsetWidth - el.clientWidth,
-      height: el.scrollHeight + el.offsetHeight - el.clientHeight
+      width: rect.width + el.scrollWidth - el.clientWidth,
+      height: rect.height + el.scrollHeight - el.clientHeight
     }
     const { x, y, maxWidth, maxHeight } = placePopover({ ...options, size })
     const positions = { left: x, top: y, maxWidth, maxHeight }

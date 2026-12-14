@@ -486,3 +486,20 @@ test('popover fits the first frame after a width constraint wraps its text', asy
   })
   assert.equal(bottom, 292)
 })
+
+test('viewport boundary excludes space reserved for scrollbars', async t => {
+  const page = await fieldsPage(t)
+  const inset = await page.evaluate(() => {
+    const root = document.documentElement
+    root.style.scrollbarGutter = 'stable'
+    root.style.overflowY = 'scroll'
+    const content = document.createElement('div')
+    content.textContent = 'Grid settings'
+    const panel = new ui.Popover({ content })
+    panel.open({ x:root.clientWidth - 1, y:100 })
+    const gap = root.clientWidth - content.getBoundingClientRect().right
+    panel.destroy()
+    return gap
+  })
+  assert.equal(inset, 8)
+})
