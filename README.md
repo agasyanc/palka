@@ -389,7 +389,7 @@ if (view.width && view.height) {
   root.updateWorldMatrix()
   const projection = clipMatrix(view.matrix, view.width, view.height)
   geometry.render({ view, gl, projection }, root)
-  overlay.render({ view, ctx: surface.beginFrame(view.matrix) }, root)
+  overlay.render({ view, ctx: surface.beginFrame(view.matrix), surface: surface.metrics }, root)
 }
 ```
 
@@ -871,6 +871,12 @@ Pass `modifiers` as a snapshot or a function of the native event to override
 the default Control primary key.
 
 ## Canvas 2D surface
+
+The optional `CanvasRenderContext` from `palka/canvas` extends `RenderContext`
+with `ctx` and `surface`. Pass `surface.metrics` from the target CanvasSurface.
+It is a frozen snapshot of the last resize, initially one logical unit per
+buffer pixel. Use `canvasScale(ctx.getTransform(), surface.metrics)` for the
+logical scale along local X. The two buffer ratios can differ after rounding.
 
 `palka/canvas` works with an existing Canvas 2D or OffscreenCanvas 2D context.
 It has no runtime imports. Choose your own renderer and frame source.

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CanvasSurface } from 'palka/canvas'
+import { CanvasSurface, canvasScale } from 'palka/canvas'
 import { surfaceMetrics } from 'palka/dom'
 
 function setup() {
@@ -54,4 +54,19 @@ test('an offscreen frame clears and paints before applying the full affine trans
   surface.beginFrame()
   assert.deepEqual(calls.at(-1), ['transform', x, 0, 0, y, 0, 0])
   assert.equal(calls.some(([name]) => name === 'fill'), false)
+})
+
+test('surface snapshots preserve both rounded ratios independently of later resizes', () => {
+  const { surface } = setup()
+  assert.deepEqual(surface.metrics, surfaceMetrics(0, 0))
+  const size = surfaceMetrics(101.25, 82.5, 1.5)
+  surface.resize(size)
+  const saved = surface.metrics
+  assert.ok(Object.isFrozen(saved))
+  assert.notEqual(saved.pixelRatioX, saved.pixelRatioY)
+  size.pixelRatioX = 7
+  surface.resize(surfaceMetrics(300, 200, 3))
+  assert.equal(canvasScale({ a: 3 * 152 / 101.25, b: -4 * 124 / 82.5 }, saved), 5)
+  assert.equal(canvasScale({ a: 0, b: -6 }, surface.metrics), 2)
+  assert.equal(canvasScale({ a: 3, b: 4 }), 5)
 })

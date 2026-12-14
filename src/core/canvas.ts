@@ -1,12 +1,33 @@
 import type { MatrixData } from 'palka/geometry'
 import type { SurfaceMetrics } from './surface.js'
+import type { RenderContext } from 'palka/rendering'
+
+export type { SurfaceMetrics } from './surface.js'
+
+type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
+
+export interface CanvasRenderContext<C extends Context2D = CanvasRenderingContext2D> extends RenderContext {
+  readonly ctx: C
+  readonly surface: Readonly<SurfaceMetrics>
+}
+
+/** Logical length of the local X basis, including rotation and non-square buffer scaling. */
+export function canvasScale(matrix: Pick<MatrixData, 'a' | 'b'>, surface?: Readonly<SurfaceMetrics>): number {
+  const x = matrix.a / (surface?.pixelRatioX ?? 1)
+  const y = matrix.b / (surface?.pixelRatioY ?? 1)
+  return Math.sqrt(x * x + y * y)
+}
 
 /** Prepare an existing 2D context. The caller owns layout, scheduling and drawing. */
-export class CanvasSurface<C extends CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D = CanvasRenderingContext2D> {
-  private sx = 1
-  private sy = 1
+export class CanvasSurface<C extends Context2D = CanvasRenderingContext2D> {
+  private size: Readonly<SurfaceMetrics>
 
-  constructor(readonly context: C) {}
+  constructor(readonly context: C) {
+    const { width, height } = context.canvas
+    this.size = Object.freeze({ width, height, pixelWidth: width, pixelHeight: height, pixelRatioX: 1, pixelRatioY: 1 })
+  }
+
+  get metrics(): Readonly<SurfaceMetrics> { return this.size }
 
   /** Assigning even the same buffer size erases the canvas and resets its state. */
   resize(size: SurfaceMetrics, { css = true } = {}): void {
@@ -17,8 +38,7 @@ export class CanvasSurface<C extends CanvasRenderingContext2D | OffscreenCanvasR
       canvas.style.width = size.width + 'px'
       canvas.style.height = size.height + 'px'
     }
-    this.sx = size.pixelRatioX
-    this.sy = size.pixelRatioY
+    this.size = Object.freeze({ ...size })
   }
 
   /** Clear in buffer coordinates, then map world to logical to buffer coordinates. */
@@ -34,7 +54,7 @@ export class CanvasSurface<C extends CanvasRenderingContext2D | OffscreenCanvasR
       ctx.fillStyle = background
       ctx.fillRect(0, 0, width, height)
     }
-    const { sx, sy } = this
+    const { pixelRatioX: sx, pixelRatioY: sy } = this.size
     if (matrix) {
       ctx.setTransform(matrix.a * sx, matrix.b * sy, matrix.c * sx, matrix.d * sy, matrix.tx * sx, matrix.ty * sy)
     } else {
