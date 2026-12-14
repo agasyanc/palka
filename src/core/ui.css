@@ -45,6 +45,50 @@
   :where(.palka-button, .palka-check):disabled { opacity: .6; }
   :where(.palka-button, .palka-checkbox, .palka-check)[hidden] { display: none; }
 
+  :where(.palka-field, .palka-input) {
+    display: flex;
+    align-items: center;
+    gap: var(--palka-gap, .375rem);
+    min-inline-size: 0;
+    color: var(--palka-text, CanvasText);
+  }
+  :where(.palka-field) { flex-wrap: wrap; }
+  :where(.palka-input) {
+    box-sizing: border-box;
+    flex: 1;
+    min-block-size: var(--palka-control-height, 2rem);
+    padding-inline: var(--palka-padding, .5rem);
+    border: 1px solid var(--palka-border, currentColor);
+    border-radius: var(--palka-radius, .375rem);
+    background: var(--palka-surface, Canvas);
+  }
+  :where(.palka-input > .palka-input-control) {
+    flex: 1;
+    min-inline-size: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    font: inherit;
+  }
+  :where(.palka-input):focus-within {
+    outline: 2px solid var(--palka-focus, CanvasText);
+    outline-offset: 2px;
+  }
+  :where(.palka-input > .palka-input-control):focus { outline: none; }
+  :where(.palka-description, .palka-error) { flex-basis: 100%; }
+  :where(.palka-error):empty { display: none; }
+  :where(.palka-error) { color: var(--palka-error, currentColor); font-weight: bold; }
+  :where(.palka-scrub) {
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+    min-inline-size: 24px;
+    min-block-size: 24px;
+    display: grid;
+    place-items: center;
+  }
+  :where(.palka-field, .palka-input)[hidden] { display: none; }
+
   @media (forced-colors: active) {
     :where(.palka-button[aria-pressed=true]) { outline: 3px double ButtonText; outline-offset: -4px; }
     :where(.palka-button, .palka-check):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }

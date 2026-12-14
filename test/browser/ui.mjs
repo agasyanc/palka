@@ -4,19 +4,28 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import axe from 'axe-core'
 
-test('native controls, focus, keyboard, forms and teardown', async t => {
+async function fieldsPage(t) {
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
   const page = await browser.newPage()
+  const number = (await readFile('dist/number.js')).toString('base64')
   await page.setContent(`<!doctype html><html lang="en"><title>Control tests</title>
+    <script type="importmap">{"imports":{"palka/number":"data:text/javascript;base64,${number}"}}</script>
     <main><h1>Editor</h1><form><button type="button" class="host">Existing</button></form></main></html>`)
   await page.addStyleTag({ path: 'dist/ui.css' })
   await page.addScriptTag({ content: axe.source })
-  const code = await readFile('dist/ui.js', 'utf8')
   await page.evaluate(async code => {
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
-    const { Button, Toggle, Checkbox } = await import(url)
+    window.ui = await import(url)
     URL.revokeObjectURL(url)
+  }, await readFile('dist/ui.js', 'utf8'))
+  return page
+}
+
+test('native controls, focus, keyboard, forms and teardown', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const { Button, Toggle, Checkbox } = ui
     const form = document.querySelector('form')
     window.events = []
     const log = value => events.push(value)
@@ -32,7 +41,7 @@ test('native controls, focus, keyboard, forms and teardown', async t => {
     const tool = new Toggle({ label: 'Move', controlled: true, onChange: log })
     form.append(button.element, toggle.element, check.root, tool.element)
     Object.assign(window, { button, toggle, check, tool })
-  }, code)
+  })
   const key = k => page.keyboard.press(k)
   const events = () => page.evaluate(() => events)
   await key('Tab')
@@ -76,4 +85,101 @@ test('native controls, focus, keyboard, forms and teardown', async t => {
   })
   assert.deepEqual(await events(), [])
   assert.equal(await page.evaluate(() => toggle.pressed), false)
+})
+
+test('fields label, describe and validate native controls and protect text drafts', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.log = []
+    const select = document.createElement('select')
+    const field = new ui.Field(select, { label: 'Style', description: 'Choose a style' })
+    window.nameInput = new ui.Input({ label: 'Name', value: 'A',
+      onBegin: initial => log.push(initial), onPreview: value => log.push(value),
+      onCommit: value => log.push('commit ' + value), onCancel: () => log.push('cancel') })
+    document.querySelector('main').append(field.root, nameInput.root)
+    nameInput.field.error = 'Already used'
+  })
+  assert.equal(await page.getByRole('combobox', { name: 'Style' }).count(), 1)
+  const name = page.getByRole('textbox', { name: 'Name' })
+  assert.equal(await name.getAttribute('aria-invalid'), 'true')
+  assert.equal(await page.getByRole('alert').textContent(), 'Already used')
+  await name.focus()
+  await name.blur()
+  assert.deepEqual(await page.evaluate(() => log), [])
+  await name.fill('B')
+  assert.equal(await page.evaluate(() => nameInput.sync('C')), false)
+  await name.press('Escape')
+  assert.equal(await name.inputValue(), 'A')
+  await name.fill('D')
+  await name.press('Enter')
+  assert.deepEqual(await page.evaluate(() => log), ['A', 'B', 'cancel', 'A', 'D', 'commit D'])
+  await page.evaluate(() => { nameInput.field.error = null })
+  assert.equal(await name.getAttribute('aria-invalid'), null)
+  assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations.map(v => v.id)), [])
+})
+
+test('mixed numbers, keyboard steps, scrubbing, composition and teardown', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.log = []
+    window.width = new ui.NumberInput({ label: 'Width', prefix: 'W', unit: 'px', value: 'mixed',
+      scrub: true, smallStep: 0.5, relativeMinusWhenMixed: true,
+      onPreview: change => log.push(change), onCommit: () => log.push('commit'), onCancel: () => log.push('cancel') })
+    document.querySelector('main').append(width.root)
+  })
+  const field = page.getByRole('textbox', { name: 'Width' })
+  assert.equal(await field.inputValue(), '')
+  assert.equal(await field.getAttribute('placeholder'), 'Mixed')
+  assert.equal(await field.evaluate(e => document.getElementById(e.getAttribute('aria-describedby')).textContent), 'px')
+  await field.press('Shift+ArrowUp')
+  await field.press('Alt+ArrowDown')
+  await field.press('Enter')
+  assert.deepEqual(await page.evaluate(() => log), [{ type: 'add', delta: 10 }, { type: 'add', delta: 9.5 }, 'commit'])
+  await page.evaluate(() => { width.value = 42; log.length = 0 })
+  await field.focus()
+  await field.dispatchEvent('compositionstart')
+  await field.fill('12')
+  await field.press('Enter')
+  assert.equal(await page.evaluate(() => width.sync(200)), false)
+  await field.dispatchEvent('compositionend')
+  await field.press('Escape')
+  assert.deepEqual(await page.evaluate(() => log), [{ type: 'set', value: 12 }, 'cancel'])
+  assert.equal(await field.inputValue(), '42')
+  await field.fill('1e')
+  await field.blur()
+  assert.equal(await field.inputValue(), '42')
+  const box = await page.locator('.palka-scrub').boundingBox()
+  await page.mouse.move(box.x + 5, box.y + 5)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 15, box.y + 5)
+  assert.equal(await field.inputValue(), '52')
+  await page.evaluate(() => { width.destroy(); width.destroy() })
+  await page.mouse.up()
+  assert.equal(await field.inputValue(), '42')
+  assert.deepEqual(await page.evaluate(() => log.slice(-2)), [{ type: 'add', delta: 10 }, 'cancel'])
+  assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations.map(v => v.id)), [])
+})
+
+test('existing input keeps its label and position across mounts and cancels invalid drafts', async t => {
+  const page = await fieldsPage(t)
+  const result = await page.evaluate(() => {
+    const parent = document.querySelector('main')
+    const element = document.createElement('input')
+    element.setAttribute('aria-label', 'Opacity')
+    element.value = '30'
+    parent.append(element)
+    const changes = []
+    const before = new ui.NumberInput({ element, onCancel: () => changes.push('cancel') })
+    before.input.preview('31')
+    before.destroy()
+    before.destroy()
+    const after = new ui.NumberInput({ element, onCommit: change => changes.push(change) })
+    after.input.preview('1e')
+    after.commit()
+    const restored = element.value
+    after.input.preview('30/2')
+    after.commit()
+    return [restored, element.value, element.parentNode === parent, changes]
+  })
+  assert.deepEqual(result, ['30', '15', true, ['cancel', { type: 'set', value: 15 }]])
 })

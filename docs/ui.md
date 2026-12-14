@@ -118,3 +118,52 @@ cannot be committed. Correct the draft or call `cancel()` to restore the baselin
 or a relative operation such as `+5`, `-=5`, `*2` or `/2`. A negative literal is
 absolute by default. With `relativeMinusWhenMixed: true`, use `=-5` for an absolute
 negative value on mixed targets. Pass a typed `NumberChange` to `preview` for a custom parser.
+
+## Text, numbers and custom fields
+
+Import `Input`, `NumberInput` and `Field` from `palka/ui`. Browser import maps
+should map both `palka/ui` and `palka/number` to the corresponding built JS files.
+The stylesheet remains optional.
+
+```js
+import { Input, NumberInput, Field } from 'palka/ui'
+import { applyNumberChange } from 'palka/number'
+
+const title = new Input({ label: 'Object name', value: 'Frame' })
+const style = new Field(document.createElement('select'), { label: 'Style' })
+const rectangle = { width: 120 }
+let original
+const width = new NumberInput({
+  label: 'Width', prefix: 'W', unit: 'px', value: rectangle.width,
+  description: 'Type a value or expression, or use the arrow keys.',
+  scrub: true, step: 1, largeStep: 10, smallStep: 0.1,
+  onBegin() { original = rectangle.width },
+  onPreview(change) {
+    const next = applyNumberChange(original, change)
+    if (next !== null) rectangle.width = next
+  },
+  onCommit() { console.log('Record one change', original, rectangle.width) },
+  onCancel() { rectangle.width = original }
+})
+document.body.append(title.root, style.root, width.root)
+```
+
+Mount `root` and focus `element`. A generated field has a native label. Set
+`hideLabel: true` to use the label as the accessible name in a compact layout.
+The prefix is decorative. Units and descriptions are linked to the input.
+Set `width.field.error` to a message to mark the control invalid, or to `null`
+to clear it. For custom controls, Field moves the supplied labelable element
+inside its box. Your application still owns the control and its listeners.
+
+For existing markup pass `{ element }` to Input or NumberInput. The element stays
+in place and the host supplies the label. Use a text input for numeric expressions.
+Pass an existing handle as `scrub` or use `scrub: true` with a generated prefix.
+
+Focus alone does not begin a transaction. The first edit calls `onBegin` with
+the initial text. Input previews strings. NumberInput previews a NumberChange and
+a source (`text` or `step`). Shift selects the large step and Alt the small step.
+Blur and Enter finish the edit. Invalid numbers, Escape, interrupted drags and
+`destroy()` cancel it. A custom `commitExpression(text)` may return true to handle
+a nonnumeric draft and finish the host transaction itself. Use `sync(value)` to
+refresh from the model. A false return means the editor must resolve the pending
+draft before replacing it. Dispose controls at unmount.
