@@ -30,6 +30,7 @@ public names before loading the application.
     "palka/geometry": "/palka/geometry.js",
     "palka/viewport": "/palka/viewport.js",
     "palka/canvas": "/palka/canvas.js",
+    "palka/rendering": "/palka/rendering.js",
     "palka/frame": "/palka/frame.js",
     "palka/dom": "/palka/dom.js",
     "palka/input": "/palka/input.js",
@@ -372,6 +373,51 @@ const [quarter] = arcSegments(new Point(), 100, 0, Math.PI / 2)
 const midpoint = cubicPoint(quarter, 0.5)
 const [left, right] = splitCubic(quarter, 0.5)
 ```
+
+## Render pipeline
+
+`palka/rendering` depends on `palka/registry` at runtime. Create a pipeline
+per view or backend. It works with any node with an ordered `children` array.
+An explicit `visible: false` or a failed `visible(context, node)` test skips
+the entire branch. Groups without a handler still pass through to children.
+
+```js
+import { RenderPipeline } from 'palka/rendering'
+
+class Shape {
+  children = []
+  constructor(id) { this.id = id }
+}
+const root = { children: [new Shape('circle')] }
+const commands = new RenderPipeline()
+commands.registerDefault(Shape, {
+  render(queue, node) { queue.push(node.id) }
+})
+const queue = []
+commands.render(queue, root)
+```
+
+By default the parent draws before its children. Supply `renderNode` to take
+control of a visible branch. Use `draw` to dispatch just one node and
+`renderChildren` to visit its children with the same or a derived context.
+
+```js
+const canvas = new RenderPipeline({
+  renderNode(ctx, node) {
+    ctx.save()
+    try {
+      canvas.draw(ctx, node)
+      canvas.renderChildren(ctx, node)
+    } finally {
+      ctx.restore()
+    }
+  }
+})
+```
+
+The host updates transforms before traversal and owns frame scheduling.
+For an already ordered list from a spatial index, call `draw` directly for
+each visible node. The pipeline does not build a display list or sort commands.
 
 ## Scene nodes and registries
 
