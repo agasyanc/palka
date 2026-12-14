@@ -359,6 +359,33 @@ const visible = mixColors(ink, paper, ink.alpha)
 console.log(visible.toHexString(), contrastRatio(visible, paper))
 ```
 
+## Path commands
+
+`palka/geometry` exports two TypeScript interfaces with no runtime dependencies.
+A `PathSource` appends local coordinates to a `PathSink`. A complete contour
+starts with `moveTo`. A segment can continue from the current point.
+Use `closePath` for each closed subpath, including holes. The caller decides
+when to start a fresh drawing, transform, fill or stroke it.
+
+```ts
+import type { PathSink, PathSource } from 'palka/geometry'
+
+const arch: PathSource = {
+  writeTo(sink: PathSink) {
+    sink.moveTo(0, 0)
+    sink.quadraticCurveTo(10, 20, 20, 0)
+    sink.closePath()
+  }
+}
+
+const outline = new Path2D()
+arch.writeTo(outline)
+```
+
+A 2D context, an SVG writer or a mesh builder can consume the same commands.
+Implement `moveTo`, `lineTo`, `quadraticCurveTo`, `bezierCurveTo` and `closePath`
+on a custom sink. JavaScript consumers can pass matching objects directly.
+
 ## Bézier curves
 
 `palka/bezier` uses Point from `palka/geometry`. A BezierSegment has four
