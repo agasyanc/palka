@@ -138,15 +138,22 @@ export class Popover {
     const bound = this.options.boundary
     const boundary = typeof bound === 'function' ? bound() : bound?.getBoundingClientRect() ??
       { x: 0, y: 0, width: win.innerWidth, height: win.innerHeight }
+    const style = el.style
+    const options = {
+      anchor, boundary, placement: this.options.placement, offset: this.options.offset,
+      padding: this.options.padding, rtl: win.getComputedStyle(el).direction === 'rtl'
+    }
+    // Constrain the cross axis before measuring. Wrapping can change the
+    // preferred side and the vertical position even on the first frame.
+    const horizontal = /^(left|right)/.test(options.placement ?? '')
+    const key = horizontal ? 'maxHeight' : 'maxWidth'
+    const limit = placePopover({ ...options, size: { width: 0, height: 0 } })[key] + 'px'
+    if (style[key] !== limit) style[key] = limit
     const size = {
       width: el.scrollWidth + el.offsetWidth - el.clientWidth,
       height: el.scrollHeight + el.offsetHeight - el.clientHeight
     }
-    const { x, y, maxWidth, maxHeight } = placePopover({
-      anchor, size, boundary, placement: this.options.placement, offset: this.options.offset,
-      padding: this.options.padding, rtl: win.getComputedStyle(el).direction === 'rtl'
-    })
-    const style = el.style
+    const { x, y, maxWidth, maxHeight } = placePopover({ ...options, size })
     const positions = { left: x, top: y, maxWidth, maxHeight }
     for (const key of ['left', 'top', 'maxWidth', 'maxHeight'] as const) {
       const px = positions[key] + 'px'

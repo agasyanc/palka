@@ -471,3 +471,18 @@ test('popover follows virtual anchors, constrains overflow and releases observer
     return [events, popup.element.isConnected, popup.element.style.left]
   }), [['anchor-removed','anchor-removed','destroy'], false, ''])
 })
+
+test('popover fits the first frame after a width constraint wraps its text', async t => {
+  const page = await fieldsPage(t)
+  const bottom = await page.evaluate(() => {
+    const content = document.createElement('div')
+    content.style.cssText = 'width:max-content;font:16px/24px monospace;border:0;padding:0'
+    content.textContent = 'Grid settings and snapping options'
+    const panel = new ui.Popover({ content, boundary: () => ({ x:0, y:0, width:160, height:300 }) })
+    panel.open({ x:159, y:299 })
+    const bounds = content.getBoundingClientRect()
+    panel.destroy()
+    return bounds.bottom
+  })
+  assert.equal(bottom, 292)
+})
