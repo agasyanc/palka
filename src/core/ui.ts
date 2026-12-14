@@ -3,6 +3,8 @@ export * from './slider.js'
 export * from './fields.js'
 export * from './select.js'
 export * from './color_input.js'
+export * from './placement.js'
+export * from './popover.js'
 
 interface Existing<E> {
   /** Attach without replacing children or moving the supplied element. */

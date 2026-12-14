@@ -32,3 +32,7 @@ button:disabled { opacity: .48; cursor: default }
   .palka-demo header strong { width: 100% }
   .palka-demo .pin input { width: 9em }
 }
+.grid-board { min-height: 290px; background-image: radial-gradient(#aaa3c1 1px, transparent 1.5px); background-size: 24px 24px }
+.grid-board button { color: white; background: #503ab1 }
+.grid-options { color: #24233a; background: white; border: 1px solid #dcdbe1; border-radius: 12px; box-shadow: 0 6px 24px #29233d24 }
+.grid-options button { display: block; width: 100% }

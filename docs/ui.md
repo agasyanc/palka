@@ -276,3 +276,48 @@ document.querySelector('#controls').append(axis.root)
   `element`. For server-rendered fields use `new Select({ element, onChange })`
   with a labelled native select. Omit options to keep the existing markup.
   In a framework let one owner manage the option nodes. Call `destroy()` on unmount.
+
+## Popover
+
+[Try the grid example](https://agasyanc.github.io/palka/#popover) · [Read the source](../examples/popover.js)
+
+Use a popover for non-modal content such as an inspector or a palette.
+Supply your own HTML, accessible name, actions and CSS. A group of buttons
+uses normal Tab navigation. A menu with arrow navigation needs its own keyboard logic.
+
+```js
+import { Popover } from 'palka/ui'
+
+const trigger = document.querySelector('#grid')
+const content = document.createElement('div')
+content.innerHTML = '<button type="button">Close grid settings</button>'
+trigger.setAttribute('aria-expanded', 'false')
+const panel = new Popover({
+  content, placement: 'bottom-start', offset: 6, focus: 'first',
+  onOpen: () => trigger.setAttribute('aria-expanded', 'true'),
+  onClose: () => trigger.setAttribute('aria-expanded', 'false')
+})
+trigger.onclick = () => panel.toggle(trigger)
+content.querySelector('button').onclick = () => panel.close()
+// On unmount, remove the trigger handler and call panel.destroy().
+```
+
+- Pass an element, a point or a rectangle to `open()`. Use client coordinates
+  in CSS pixels, independent of canvas resolution. For moving objects, pass
+  a function returning a client rectangle and call `update()` after camera
+  changes. Updates share one animation frame. Return `null` to dismiss.
+- Detached content mounts in the trigger's dialog or the document body.
+  Set `container` for coordinate anchors inside a dialog. For existing markup
+  start with `hidden`. Native popovers use the browser top layer. The fixed
+  positioning fallback can be clipped by an ancestor.
+- Auto mode dismisses on Escape or an outside click. Use `mode: 'manual'`
+  for persistent panels and provide a close button. Focus defaults to
+  `'none'`. Choose `'first'`, a focusable element or a function returning one.
+  Set `returnFocus` for a point anchor. An outside click keeps its own target.
+- For custom rendering call `placePopover({ anchor, size, boundary, placement,
+  padding, offset })` with rectangles in a common coordinate system and a
+  size in width and height. It returns x, y, maxWidth, maxHeight and the
+  chosen placement. Use top, bottom, left or right with optional -start or
+  -end. The default is bottom-start with 8 pixels of padding and zero offset.
+  Pass `rtl: true` for right-to-left inline alignment. In `Popover`, boundary
+  is an element or a function returning a rectangle and defaults to the viewport.

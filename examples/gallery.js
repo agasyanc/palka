@@ -2,7 +2,13 @@ import { mountEditor } from './layers/editor.js'
 import { mountBoard } from './shared.js'
 import { mountHistory } from './history.js'
 
+import { mountPopover } from './popover.js'
+
 const examples = {
+  popover: {
+    mount: mountPopover, source: 'popover.js', guide: 'ui.md#popover',
+    intro: 'Use the Grid button or right-click near a corner. Try Tab, Enter and Escape. The same panel fits both anchors.'
+  },
   layers: {
     mount: mountEditor, source: 'layers/editor.js', guide: 'first-editor.md',
     intro: 'Move a card and open its note. Two canvases, an SVG connector and a native HTML field follow the same camera.'

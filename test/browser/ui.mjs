@@ -409,3 +409,65 @@ test('select supports mixed, empty values, disabled groups, attachment and teard
     return [initial, cleared, missing, attached.root === el, attached.value, events]
   }), [[null, 'Mixed','Style'], null, false, true, '', ['']])
 })
+
+test('popover closes before its dialog, restores focus and respects outside clicks', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog')
+    dialog.innerHTML = '<button id="open">Show</button><button id="next">Next</button>'
+    document.body.append(dialog)
+    dialog.showModal()
+    window.events = []
+    const content = document.createElement('div')
+    content.innerHTML = '<button>Inside</button>'
+    window.popup = new ui.Popover({ content, focus: 'first', onClose: reason => events.push(reason) })
+    const trigger = dialog.querySelector('#open')
+    trigger.onclick = () => popup.toggle(trigger)
+  })
+  await page.click('#open')
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Inside')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !popup.isOpen)
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('dialog').open, document.activeElement.id, events]), [true, 'open', ['escape']])
+  await page.click('#open')
+  await page.click('#open')
+  await page.waitForFunction(() => !popup.isOpen)
+  await page.evaluate(() => { events.length = 0 })
+  await page.click('#open')
+  await page.click('#next')
+  await page.waitForFunction(() => !popup.isOpen)
+  assert.deepEqual(await page.evaluate(() => [document.activeElement.id, events]), ['next', ['outside']])
+  await page.keyboard.press('Escape')
+  assert.equal(await page.evaluate(() => document.querySelector('dialog').open), false)
+})
+
+test('popover follows virtual anchors, constrains overflow and releases observers', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const content = document.createElement('div')
+    content.style.cssText = 'width:120px;height:300px;padding:0;border:0'
+    window.anchor = { x: 200, y: 150, width: 10, height: 10 }
+    window.events = []
+    window.popup = new ui.Popover({ content, mode:'manual', onClose: reason => events.push(reason),
+      boundary: () => ({ x: 0, y: 0, width: 300, height: 200 }) })
+    popup.open(() => anchor)
+  })
+  assert.deepEqual(await page.evaluate(() => {
+    const {x,y,width,height} = popup.element.getBoundingClientRect()
+    return [x,y,width,height]
+  }), [172,8,120,142])
+  await page.evaluate(() => { anchor.x = 40; popup.update(); popup.update() })
+  await page.waitForFunction(() => popup.element.getBoundingClientRect().x === 40)
+  await page.evaluate(() => { anchor = null; popup.update() })
+  await page.waitForFunction(() => !popup.isOpen)
+  await page.evaluate(() => { const trigger = document.querySelector('.host'); popup.open(trigger); trigger.remove() })
+  await page.waitForFunction(() => !popup.isOpen)
+  assert.deepEqual(await page.evaluate(() => {
+    popup.open({x: 10,y: 10})
+    popup.update()
+    popup.destroy()
+    popup.destroy()
+    popup.open({x: 0,y: 0})
+    return [events, popup.element.isConnected, popup.element.style.left]
+  }), [['anchor-removed','anchor-removed','destroy'], false, ''])
+})

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Popover and placePopover to palka/ui for element and coordinate anchors.
+
 - Add native Select with grouped options, stable focus and silent model updates.
 
 - Add native Slider and ColorInput with cancellable previews. Browser import maps
