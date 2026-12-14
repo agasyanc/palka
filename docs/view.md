@@ -4,6 +4,7 @@
 
 - [Viewport](#viewport)
 - [Camera](#camera)
+- [Auto-pan during a drag](#auto-pan-during-a-drag)
 - [Input](#input)
 - [Browser input](#browser-input)
 - [Frame scheduling](#frame-scheduling)
@@ -110,6 +111,34 @@ function wheel(input) { controls.wheel(input, input.modifiers.ctrl ? 'zoom' : 'p
 Redraw the preview on drag, release and cancellation. Call `controls.cancel()`
 on interruption. Panning is immediate. The optional `horizontal` wheel mode
 redirects vertical-only scrolling to the horizontal axis.
+
+## Auto-pan during a drag
+
+`AutoPan` in `palka/camera` returns the camera displacement for one frame.
+Use logical screen units for the pointer, margin and viewport, even on a
+high-DPI canvas. Pass a rectangle with `x` and `y` to inset the active area.
+
+```js
+import { AutoPan } from 'palka/camera'
+
+const edge = new AutoPan({ margin: 40, maxSpeed: 900 })
+
+// Call from your frame loop while a marquee or move gesture is active.
+function advanceDrag(view, pointer, elapsedMs, updateDrag) {
+  const delta = edge.step(pointer, view, Math.min(elapsedMs, 50) / 1000)
+  if (delta.is_zero) return false
+  view.camera.panBy(delta)
+  updateDrag(view.toWorld(pointer.x, pointer.y))
+  return true
+}
+```
+
+Store the latest local pointer as `{ x, y }`. Start the loop after the drag
+threshold. Keep requesting frames while the function returns true, even
+with a stationary pointer. Restart on movement and stop on release, cancel
+or teardown. Reuse the current preview and commit once on release.
+Speed increases quadratically toward an edge and stays capped outside
+the view, including diagonal motion. The example limits long frame gaps.
 
 ## Input
 

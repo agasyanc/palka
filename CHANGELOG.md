@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add renderer-independent edge scrolling with `AutoPan` in `palka/camera`.
+
 ## 1.0.1
 
 - Adopt the MIT license for this version. The 1.0.0 release retains its ISC license.

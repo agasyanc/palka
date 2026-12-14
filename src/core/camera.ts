@@ -111,3 +111,4 @@ export function clipMatrix(matrix: Matrix, width: number, height: number, out: F
 }
 
 export { CameraControls, type CameraControlsOptions } from './camera_controls.js'
+export { AutoPan, type AutoPanOptions, type AutoPanBounds } from './auto_pan.js'
