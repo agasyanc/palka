@@ -121,3 +121,62 @@ export class RenderPipeline<C, N extends Branch<N> = SceneNode, H extends Render
     flush()
   }
 }
+
+/** One independently redrawable output. The host owns its resources. */
+export interface RenderLayer<Frame = RenderView> {
+  render(frame: Frame): void
+}
+
+interface Entry<Frame> {
+  layer: RenderLayer<Frame>
+  dirty: boolean
+}
+
+/** Ordered, synchronous composition. The caller schedules frames and supplies the snapshot. */
+export class RenderLayers<Frame = RenderView> {
+  private readonly entries = new Map<RenderLayer<Frame>, Entry<Frame>>()
+
+  /** Register once. The returned function only removes this registration. */
+  add(layer: RenderLayer<Frame>): () => void {
+    if (this.entries.has(layer)) throw new Error('Layer already registered')
+    const entry = { layer, dirty: true }
+    this.entries.set(layer, entry)
+    return () => {
+      if (this.entries.get(layer) === entry) this.remove(layer)
+    }
+  }
+
+  remove(layer: RenderLayer<Frame>): void {
+    this.entries.delete(layer)
+  }
+
+  /** Mark one layer or the whole view for the next render. */
+  invalidate(layer?: RenderLayer<Frame>): void {
+    if (layer === undefined) {
+      for (const entry of this.entries.values()) entry.dirty = true
+    } else {
+      const entry = this.entries.get(layer)
+      if (entry) entry.dirty = true
+    }
+  }
+
+  render(frame: Frame): void {
+    // Collect before calling user code so changes during drawing survive to the next frame.
+    const pending: Entry<Frame>[] = []
+    for (const entry of this.entries.values()) {
+      if (!entry.dirty) continue
+      pending.push(entry)
+      entry.dirty = false
+    }
+    let index = 0
+    try {
+      for (; index < pending.length; index++) {
+        const entry = pending[index]
+        if (this.entries.get(entry.layer) === entry) entry.layer.render(frame)
+      }
+    } finally {
+      // Retry the failed layer and any skipped work on the next explicit render.
+      for (; index < pending.length; index++) pending[index].dirty = true
+    }
+  }
+}

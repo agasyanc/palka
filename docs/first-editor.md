@@ -42,11 +42,12 @@ The pipeline applies local transforms before calling the renderer. Drawing at
 between the two cards. The coral card wins because it was added last. Nested
 groups need a traversal policy, described in [Scene](scene.md#scene).
 
-## 3. Compose three layers
+## 3. Compose four layers
 
 | Back to front | Coordinates | Input | Redraw |
 | --- | --- | --- | --- |
 | Artwork canvas | Local geometry through the world and camera matrices | Drag and arrow keys | Model, camera or size changed |
+| SVG connector | Card centers in world coordinates, camera matrix on the group | Passive | Geometry or camera changed |
 | Transparent canvas | World bounds, outline width divided by zoom | CSS `pointer-events: none` | Selection or artwork changed |
 | HTML note | World anchor projected to logical CSS pixels | Native button and text field | Move the anchor when the artwork moves |
 
@@ -58,9 +59,16 @@ flowchart LR
   Selection --> FrameScheduler
   FrameScheduler --> View[One RenderView per frame]
   View --> Artwork[Artwork canvas]
+  View --> Link[SVG connector]
   View --> Outline[Selection canvas]
   View --> Pin[HTML note]
 ```
+
+Use `RenderLayers` from `palka/rendering` to decide which outputs need work.
+The scheduler decides when to draw. Selecting a card only invalidates the outline.
+Moving a card or changing the camera invalidates all four outputs.
+The SVG group uses the same matrix as the artwork. Dividing the endpoint radius
+by zoom keeps the dots four CSS pixels wide in radius.
 
 Capture the view once. Refresh the scene's world matrices after model changes
 and before reading bounds. The pin projects a local point through the node and

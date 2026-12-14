@@ -5,6 +5,7 @@ import { FrameScheduler } from 'palka/frame'
 import { Point } from 'palka/geometry'
 import { History, Transaction } from 'palka/history'
 import { Renderer, Scene, SceneNode } from 'palka/scene'
+import { RenderLayers } from 'palka/rendering'
 import { Selection } from 'palka/selection'
 import { Viewport } from 'palka/viewport'
 import { Card, CardHitTester } from './card.js'
@@ -29,6 +30,12 @@ export function mountEditor(host) {
     </header>
     <div class="stage">
       <canvas class="art" tabindex="0" aria-label="Drag a card or move it with arrow keys"></canvas>
+      <svg class="link" width="100%" height="100%" aria-hidden="true">
+        <g stroke="#24233a" stroke-width="1.5" fill="#fff">
+          <line stroke-dasharray="5 4" vector-effect="non-scaling-stroke" />
+          <circle /><circle />
+        </g>
+      </svg>
       <canvas class="selection" aria-hidden="true"></canvas>
       <div class="pin">
         <button type="button" class="note" aria-expanded="false">Note</button>
@@ -51,36 +58,68 @@ export function mountEditor(host) {
   scene.hitTesters.register(Card, new CardHitTester())
 
   const first = new Card('violet', 0, 0, '#6751da')
+  const second = new Card('coral', 88, 52, '#ee684d')
   scene.add(first)
-  scene.add(new Card('coral', 88, 52, '#ee684d'))
+  scene.add(second)
   selected.select(first)
 
-  // A selection change only needs the upper canvas. Camera changes affect every layer.
-  let sceneDirty = true
-  const frames = new FrameScheduler(() => {
-    const frame = view.renderView()
-    if (sceneDirty) {
-      sceneDirty = false
+  const layers = new RenderLayers()
+  const frames = new FrameScheduler(() => layers.render(view.renderView()))
+  const link = get('link').querySelector('g')
+  const [line, start, end] = link.children
+  const pin = get('pin')
+
+  layers.add({
+    render(view) {
       scene.root.updateWorldMatrix()
-      pipeline.render({ ctx: art.beginFrame(frame.matrix), view: frame }, scene.root)
-      const pin = frame.matrix.transformPoint(first.local_to_world(new Point(12, 0)))
-      get('pin').style.transform = `translate(${pin.x}px, ${pin.y - 20}px)`
-    }
-    const ctx = overlay.beginFrame(frame.matrix)
-    const box = selected.world_bbox
-    if (box) {
-      ctx.lineWidth = 2 / frame.zoom
-      ctx.strokeStyle = '#24233a'
-      ctx.strokeRect(...box.expanded(4 / frame.zoom).to_xywh)
+      pipeline.render({ ctx: art.beginFrame(view.matrix), view }, scene.root)
     }
   })
+  layers.add({
+    render({ matrix, zoom }) {
+      const { a, b, c, d, tx, ty } = matrix
+      link.setAttribute('transform', `matrix(${a} ${b} ${c} ${d} ${tx} ${ty})`)
+      function anchor(card, dot, index) {
+        const { x, y } = card.world_bbox.center
+        line.setAttribute('x' + index, x)
+        line.setAttribute('y' + index, y)
+        dot.setAttribute('cx', x)
+        dot.setAttribute('cy', y)
+        dot.setAttribute('r', 4 / zoom)
+        dot.setAttribute('stroke-width', 1.5 / zoom)
+      }
+      anchor(first, start, 1)
+      anchor(second, end, 2)
+    }
+  })
+  const outline = {
+    render({ matrix, zoom }) {
+      const ctx = overlay.beginFrame(matrix)
+      const box = selected.world_bbox
+      if (!box) return
+      ctx.lineWidth = 2 / zoom
+      ctx.strokeStyle = '#24233a'
+      ctx.strokeRect(...box.expanded(4 / zoom).to_xywh)
+    }
+  }
+  layers.add(outline)
+  layers.add({
+    render({ matrix }) {
+      const { x, y } = matrix.transformPoint(first.local_to_world(new Point(12, 0)))
+      pin.style.transform = `translate(${x}px, ${y - 20}px)`
+    }
+  })
+
   function invalidateScene() {
-    sceneDirty = true
+    layers.invalidate()
     frames.request()
   }
   const stopScene = scene.watch('update', invalidateScene)
   const stopView = view.watch('change', invalidateScene)
-  const stopSelection = selected.watch('change', () => frames.request())
+  const stopSelection = selected.watch('change', () => {
+    layers.invalidate(outline)
+    frames.request()
+  })
 
   function fit() {
     scene.root.updateWorldMatrix()

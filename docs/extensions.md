@@ -65,14 +65,47 @@ bounds and transforms while storing very different source data.
 ## Layers and UI
 
 The [layers example](../examples/layers/) composes one artwork canvas, one
-transparent canvas and one HTML container. Keep a single logical `RenderView`
+SVG connector, one transparent canvas and one HTML container. Keep a single logical `RenderView`
 for a frame. Each surface owns its pixel density and resources. A minimap gets a
 separate view. A selection change can redraw a single layer. A camera change
 invalidates every world-anchored layer.
 
-A useful first experiment is an optional host with ordered mounting, removal and
-per-layer redraw requests. Preserve the same layer order for DOM stacking and input
-priority. Allow passive layers to pass events through. Keep keyboard focus, pointer
+Import `RenderLayers` and the optional TypeScript interface `RenderLayer` from
+`palka/rendering`. A layer implements `render(frame)`. The default frame type
+is `RenderView`. Use `RenderLayers<MyFrame>` for extra data such as animation time.
+
+```js
+const layers = new RenderLayers()
+const frames = new FrameScheduler(() => layers.render(view.renderView()))
+layers.add(art)
+const detach = layers.add(outline)
+const stop = selection.watch('change', () => {
+  layers.invalidate(outline)
+  frames.request()
+})
+const stopView = view.watch('change', () => {
+  layers.invalidate()
+  frames.request()
+})
+frames.renderNow()
+// On teardown
+stop()
+stopView()
+detach()
+frames.destroy()
+```
+
+Each new layer starts dirty. Register each object once. Call the returned
+function or `layers.remove(layer)` to detach it. The caller owns cleanup.
+A synchronous `render(frame)` visits dirty layers in registration order.
+Repeated invalidations coalesce. Removal takes effect immediately. Additions
+and invalidations during drawing take effect on the next call. If a layer
+throws, the error propagates and pending work remains dirty for a retry.
+Request the next frame explicitly, or drive rendering from your own loop.
+
+Group passes that clear and redraw the same canvas or WebGL framebuffer
+inside one layer. For export, compose only the outputs you want to include.
+The host owns DOM order and input priority. Allow passive layers to pass events through. Keep keyboard focus, pointer
 capture, IME composition and cancellation in the active control. Distinguish
 editor-only content, printable annotations and temporary presence when exporting.
 Measure memory before allocating another full-size canvas per control.

@@ -5,7 +5,7 @@ import { mountHistory } from './history.js'
 const examples = {
   layers: {
     mount: mountEditor, source: 'layers/editor.js', guide: 'first-editor.md',
-    intro: 'Move a card and open its note. Two canvases and a native HTML field follow the same camera.'
+    intro: 'Move a card and open its note. Two canvases, an SVG connector and a native HTML field follow the same camera.'
   },
   history: {
     mount: mountHistory, source: 'history.js', guide: 'editing.md#history',

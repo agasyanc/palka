@@ -61,7 +61,7 @@ outline lives on a separate transparent canvas. Try zooming while the note is op
 | Goal | Start here | What to check |
 | --- | --- | --- |
 | [Try history](https://agasyanc.github.io/palka/#history) | [Slider](examples/history.js) · [Node script](examples/history.mjs) | One drag creates a single undo step. |
-| [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI and HTML input share one camera. |
+| [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI, an SVG connector and HTML input share one camera. |
 | [Try two local boards](https://agasyanc.github.io/palka/#board) | [Two replicas](examples/board.mjs) · [Design limits](docs/extensions.md#shared-documents) | Undo a local move while preserving the other person's move. |
 
 Run these from the repository root after building:

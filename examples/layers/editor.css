@@ -32,7 +32,8 @@
   background: radial-gradient(#d5d4db 1px, transparent 1px) 0 0 / 20px 20px #fafafc;
 }
 .palka-demo canvas { position: absolute; inset: 0; touch-action: none }
-.palka-demo .selection { pointer-events: none }
+.palka-demo .link { position: absolute; inset: 0 }
+.palka-demo .link, .palka-demo .selection { pointer-events: none }
 .palka-demo .pin {
   position: absolute;
   top: 0;
