@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Palka · Live examples</title>
+  <link rel="stylesheet" href="./examples/layers/editor.css">
+  <link rel="stylesheet" href="./examples/gallery.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "palka/camera": "./dist/camera.js",
+      "palka/canvas": "./dist/canvas.js",
+      "palka/canvas-pipeline": "./dist/canvas-pipeline.js",
+      "palka/dom": "./dist/dom.js",
+      "palka/events": "./dist/events.js",
+      "palka/frame": "./dist/frame.js",
+      "palka/geometry": "./dist/geometry.js",
+      "palka/history": "./dist/history.js",
+      "palka/input": "./dist/input.js",
+      "palka/registry": "./dist/registry.js",
+      "palka/rendering": "./dist/rendering.js",
+      "palka/scene": "./dist/scene.js",
+      "palka/selection": "./dist/selection.js",
+      "palka/viewport": "./dist/viewport.js"
+    }
+  }
+  </script>
+</head>
+<body>
+  <main>
+    <div class="mast">
+      <img src="./docs/assets/palka-light.png" alt="Palka" width="160">
+      <a href="https://github.com/agasyanc/palka">GitHub ↗</a>
+    </div>
+    <h1>Live examples</h1>
+    <nav aria-label="Examples">
+      <a href="#layers">Layers</a>
+      <a href="#history">History</a>
+      <a href="#board">Shared board</a>
+    </nav>
+    <p id="intro"></p>
+    <div id="example"></div>
+    <div class="links">
+      <button id="restart" type="button">Reset example</button>
+      <a id="source">View source ↗</a>
+      <a id="guide">Read the guide ↗</a>
+    </div>
+    <noscript>Enable JavaScript to run the examples.</noscript>
+  </main>
+  <script type="module" src="./examples/gallery.js"></script>
+</body>
+</html>

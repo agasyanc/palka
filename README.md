@@ -10,18 +10,22 @@ Build a 2D editor from independent ES modules. Use a single geometry function, a
 to an existing model, or share a scene between several views. Palka ships TypeScript
 declarations and has no runtime package dependencies.
 
-[First editor](docs/first-editor.md) · [Examples](#examples) · [Module guide](#module-guide) · [Extensions](docs/extensions.md)
+[**Try Palka in your browser →**](https://agasyanc.github.io/palka/) · [First editor](docs/first-editor.md) · [Examples](#examples) · [Module guide](#module-guide) · [Extensions](docs/extensions.md)
+
+[![CI](https://github.com/agasyanc/palka/actions/workflows/ci.yml/badge.svg)](https://github.com/agasyanc/palka/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/agasyanc/palka)](https://github.com/agasyanc/palka/releases)
+[![License](https://img.shields.io/badge/license-MIT-6751da)](LICENSE)
 
 ## Install
 
-Download the package from [GitHub Releases](https://github.com/agasyanc/palka/releases/tag/v1.0.0)
+Download the package from [GitHub Releases](https://github.com/agasyanc/palka/releases/tag/v1.0.1)
 or install the release archive directly:
 
 ```sh
-npm install https://github.com/agasyanc/palka/releases/download/v1.0.0/palka-1.0.0.tgz
+npm install https://github.com/agasyanc/palka/releases/download/v1.0.1/palka-1.0.1.tgz
 ```
 
-## Try the editor
+## Run locally
 
 Use Node.js 22, npm and Python 3 for this walkthrough. From a fresh checkout:
 
@@ -33,7 +37,7 @@ npm run build
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
-Open [the layers example](http://127.0.0.1:8080/examples/layers/). Drag the violet card,
+Open [the gallery](http://127.0.0.1:8080/). Drag the violet card,
 open its HTML note, then press Undo. The card and note move together. The selection
 outline lives on a separate transparent canvas. Try zooming while the note is open.
 
@@ -41,9 +45,9 @@ outline lives on a separate transparent canvas. Try zooming while the note is op
 
 | Goal | Start here | What to check |
 | --- | --- | --- |
-| Add undo to plain objects | [History](examples/history.mjs) | Two changes in one gesture create a single undo step. |
-| Build a browser editor | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI and HTML input share one camera. |
-| Save a board and exchange edits | [Two replicas](examples/board.mjs) · [Design limits](docs/extensions.md#shared-documents) | Undo a local move while preserving the other person's move. |
+| [Try history](https://agasyanc.github.io/palka/#history) | [Slider](examples/history.js) · [Node script](examples/history.mjs) | One drag creates a single undo step. |
+| [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI and HTML input share one camera. |
+| [Try two local boards](https://agasyanc.github.io/palka/#board) | [Two replicas](examples/board.mjs) · [Design limits](docs/extensions.md#shared-documents) | Undo a local move while preserving the other person's move. |
 
 Run these from the repository root after building:
 
@@ -69,6 +73,16 @@ serve the built files and use an [import map](docs/view.md#import-map).
 [Plain JavaScript, Stimulus, React and Vue](docs/first-editor.md#mount-and-unmount)
 can all use the same editor function.
 
+## Integrations
+
+| Environment | Guide |
+| --- | --- |
+| Browser | [Vanilla JavaScript and import maps](docs/integrations.md#native-browser-modules) |
+| Bundler | [Vite](docs/integrations.md#vite) · [TypeScript](docs/integrations.md#typescript) |
+| Rails | [Importmap](docs/integrations.md#rails) · [Stimulus](docs/first-editor.md#stimulus) |
+| Components | [React](docs/first-editor.md#react) · [Vue](docs/first-editor.md#vue) · [Svelte](docs/integrations.md#svelte) |
+| Server rendering | [Next.js](docs/integrations.md#nextjs) · [Node.js](docs/integrations.md#nodejs) |
+
 ## Module guide
 
 Each name below is a public subpath under `palka/`.
@@ -85,6 +99,8 @@ WebGL, Skia text, animation, video, collaboration and UI.
 
 ## Development
 
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+
 Run `npm test` to build and exercise the public modules. Then run
 `npm run check:package` to install the archive offline in a temporary project and
 check its JavaScript imports and TypeScript declarations. Change the TypeScript in
@@ -94,4 +110,10 @@ and import map. Test a clean installation of the tarball before release.
 
 ## License
 
-[ISC](LICENSE)
+[MIT](LICENSE)
+
+## Origins
+
+Palka grew out of [Typlr](https://typlr.app), a font editor. Its geometry,
+selection, transformations, rendering, input and undo systems became the first
+building blocks of Palka. Typlr continues to use the library in its editor.

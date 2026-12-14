@@ -140,7 +140,7 @@ Release pending frames on cancellation. Browser repaint timing belongs to previe
 
 ## Shared documents
 
-Run `node examples/board.mjs` after building. The [example](../examples/board.mjs)
+Run `node examples/board.mjs` after building. The [example](../examples/board.mjs) uses a [shared model](../examples/board.js) that
 stores ordered strokes, stable IDs, local points and origins. A schema version
 selects the decoder. A separate set of applied operation IDs survives reload.
 Each replica owns a camera and a local history. Neither is serialized into the board.

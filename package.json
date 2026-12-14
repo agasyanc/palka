@@ -1,14 +1,18 @@
 {
   "name": "palka",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Independent TypeScript and ES modules for building 2D editors",
-  "license": "ISC",
+  "license": "MIT",
   "type": "module",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agasyanc/palka.git"
   },
+  "homepage": "https://agasyanc.github.io/palka/",
   "files": [
+    "index.html",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
     "docs",
     "examples",
     "dist/events.js",

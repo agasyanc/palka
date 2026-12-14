@@ -22,8 +22,8 @@ try {
   const installed = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   assert.equal(installed.version, pkg.version)
   assert.deepEqual(installed.exports, pkg.exports)
-  assert.equal(installed.license, 'ISC')
-  for (const file of ['LICENSE', 'README.md', 'docs/assets/palka-dark.png', 'docs/assets/palka-light.png',
+  assert.equal(installed.license, 'MIT')
+  for (const file of ['LICENSE', 'README.md', 'index.html', 'examples/gallery.js', 'docs/assets/palka-dark.png', 'docs/assets/palka-light.png',
     'examples/layers/index.html', 'examples/board.mjs']) {
     assert.deepEqual(readFileSync(join(root, file)), readFileSync(file), file)
   }

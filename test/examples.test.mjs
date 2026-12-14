@@ -30,8 +30,8 @@ test('the editor loads without a DOM and a moved card remains pickable after und
   scene.dispose()
 })
 
-test('the native browser example maps all transitive Palka imports to built files', async () => {
-  const entry = new URL('../examples/layers/index.html', import.meta.url)
+async function checkImports(page, script) {
+  const entry = new URL(page, import.meta.url)
   const html = await readFile(entry, 'utf8')
   const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1])
   const visited = new Set()
@@ -44,8 +44,14 @@ test('the native browser example maps all transitive Palka imports to built file
       await visit(imports[name] ? new URL(imports[name], entry) : new URL(name, url))
     }
   }
-  await visit(new URL('./editor.js', entry))
-})
+  await visit(new URL(script, entry))
+}
+
+test('the layers editor maps all transitive imports', () =>
+  checkImports('../examples/layers/index.html', './editor.js'))
+
+test('the gallery maps all transitive imports', () =>
+  checkImports('../index.html', './examples/gallery.js'))
 
 test('the board example converges after duplicate delivery and reload', async () => {
   await import('../examples/board.mjs')

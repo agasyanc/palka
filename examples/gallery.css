@@ -1,0 +1,34 @@
+body { margin: 0; background: #f4f3ef; color: #24233a; font: 16px/1.5 system-ui, sans-serif }
+main { max-width: 920px; margin: auto; padding: 18px clamp(14px, 4vw, 48px) 48px }
+.mast, nav, .links, .actions, .clients { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+.mast { justify-content: space-between; border-bottom: 1px solid #dcdbe1; padding-bottom: 12px }
+.mast img { width: 140px; margin-left: -12px }
+h1 { margin: .55em 0; font-size: clamp(32px, 6vw, 50px); line-height: 1.15; letter-spacing: -.04em }
+a { color: #503ab1; text-underline-offset: .2em }
+nav a, button { font: inherit; background: #fff; padding: 8px 14px; cursor: pointer; border: 0; border-radius: 9px; color: inherit; text-decoration: none }
+nav a[aria-current] { color: white; background: #29233d }
+nav a:hover, button:enabled:hover { box-shadow: inset 0 0 0 2px #8e7ae2 }
+button:disabled { opacity: .48; cursor: default }
+#intro { max-width: 75ch; color: #514d63 }
+.links { font-size: 14px; margin-top: 16px; gap: 18px }
+.links button { margin-right: auto }
+.demo { border-radius: 14px; background: white; padding: clamp(14px, 3vw, 30px); border: 1px solid #dcdbe1 }
+.demo button { background: #f1f0f7 }
+.demo output { font-variant-numeric: tabular-nums }
+.actions output { margin-left: auto }
+.clients { align-items: stretch; margin-bottom: 22px }
+.clients section { flex: 1 1 270px; min-width: 0 }
+.clients h2 { margin: 0; font-size: 19px }
+.client-view, .preview { margin: 12px 0; border-radius: 10px; background: #f7f6fc; overflow: hidden }
+.client-view svg { width: 100%; display: block }
+.clients section + section .client-view { background: #fff3eb }
+.preview { display: grid; place-items: center; height: 245px }
+.preview div { width: 180px; height: 180px; background: #6853cd; border-radius: 12px }
+.demo input { width: 100%; margin: 16px 0 22px; accent-color: #6751da }
+@media (max-width: 480px) {
+  nav, .links { gap: 6px; font-size: 14px }
+  nav a, button, .palka-demo button { padding: 8px }
+  .palka-demo header, .palka-demo footer { padding: 10px }
+  .palka-demo header strong { width: 100% }
+  .palka-demo .pin input { width: 9em }
+}

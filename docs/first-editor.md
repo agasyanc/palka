@@ -2,7 +2,7 @@
 
 [Palka](../README.md) · [Working example](../examples/layers/) · [Extensions](extensions.md)
 
-Follow the [setup instructions](../README.md#try-the-editor). The example uses
+Open the [live editor](https://agasyanc.github.io/palka/#layers) or follow the [setup instructions](../README.md#run-locally). The example uses
 plain JavaScript and the built files in `dist/`. Serve the repository root so
 the [import map](../examples/layers/index.html) can resolve those files. When
 editing library code, rebuild with `npm run build` and refresh the browser.
