@@ -30,6 +30,7 @@ public names before loading the application.
     "palka/geometry": "/palka/geometry.js",
     "palka/viewport": "/palka/viewport.js",
     "palka/canvas": "/palka/canvas.js",
+    "palka/canvas-pipeline": "/palka/canvas-pipeline.js",
     "palka/rendering": "/palka/rendering.js",
     "palka/frame": "/palka/frame.js",
     "palka/dom": "/palka/dom.js",
@@ -402,20 +403,26 @@ control of a visible branch. Use `draw` to dispatch just one node and
 `renderChildren` to visit its children with the same or a derived context.
 
 ```js
-const canvas = new RenderPipeline({
-  renderNode(ctx, node) {
-    ctx.save()
-    try {
-      canvas.draw(ctx, node)
-      canvas.renderChildren(ctx, node)
-    } finally {
-      ctx.restore()
-    }
-  }
+import { CanvasPipeline } from 'palka/canvas-pipeline'
+
+const canvas = new CanvasPipeline({
+  visible: ({ view }, node) => !node.world_bbox || view.intersects(node.world_bbox),
+  opacity: (_, node) => node.opacity ?? 1
 })
+canvas.register(Shape, { render({ ctx }, node) { ctx.fill(node.path) } })
+root.updateWorldMatrix()
+canvas.render({ ctx, view }, root)
+commands.render(queue, root)
 ```
 
-The host updates transforms before traversal and owns frame scheduling.
+The optional CanvasPipeline imports palka/rendering. It saves the 2D context
+after visibility checks, applies node.localMatrix and restores state even when
+a handler throws. The optional opacity callback multiplies inherited alpha
+per draw. Omit it if your handlers already apply opacity. A custom renderNode
+runs in local coordinates. Direct draw skips this scope.
+
+The host updates transforms once before synchronous read-only traversals
+and owns frame scheduling. Refresh transforms after any intervening edits.
 For an already ordered list from a spatial index, call `draw` directly for
 each visible node. The pipeline does not build a display list or sort commands.
 

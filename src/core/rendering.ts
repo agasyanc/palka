@@ -32,6 +32,10 @@ export class RenderPipeline<C, N extends Branch<N> = SceneNode, H extends Render
   /** Visit a subtree. A group without a handler still contributes its children. */
   render(context: C, node: N): void {
     if (node.visible === false || (this.options.visible && !this.options.visible(context, node))) return
+    this.renderNode(context, node)
+  }
+
+  protected renderNode(context: C, node: N): void {
     if (this.options.renderNode) {
       this.options.renderNode(context, node)
       return
