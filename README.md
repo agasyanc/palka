@@ -37,7 +37,7 @@ unchanged in an npm app, install with an alias instead:
 npm install palka@npm:@agasyanc/palka
 ```
 
-For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.0.1/palka-1.0.1.tgz).
+For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.1.0/palka-1.1.0.tgz).
 It uses the short name too. Both distributions expose the same 23 modules.
 
 ## Run locally

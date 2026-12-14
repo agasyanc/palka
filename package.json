@@ -1,6 +1,6 @@
 {
   "name": "palka",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Independent TypeScript and ES modules for building 2D editors",
   "license": "MIT",
   "type": "module",

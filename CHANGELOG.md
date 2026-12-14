@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
 - Add renderer-independent edge scrolling with `AutoPan` in `palka/camera`.
 
