@@ -85,3 +85,36 @@ override `--palka-surface`, `--palka-text`, `--palka-border`, `--palka-accent` a
 Use Tab, Shift+Tab, Enter and Space in the integrated editor. Verify that shortcuts
 leave these keys to focused controls. Run `npm run build && npm run test:ui` with
 Chrome installed for the keyboard and axe checks.
+
+## Edit numbers without a DOM
+
+Import `palka/number` directly for a framework field, a canvas drag or a keyboard shortcut.
+Keep the original values for the duration of a gesture. Apply the latest operation once
+to each original value. The editor owns the targets, rounding, units and undo transaction.
+
+```js
+import { NumberEdit, applyNumberChange } from 'palka/number'
+
+const widths = [100, 200]
+const edit = new NumberEdit({ value: 'mixed' })
+edit.begin()
+edit.preview('+1')
+const change = edit.preview('+10')
+if (change) {
+  const next = widths.map(width => applyNumberChange(width, change))
+  if (next.every(value => value !== null)) edit.commit() // [110, 210]
+  else edit.cancel()
+}
+```
+
+Use a number for one value, `null` for empty (relative operations start at zero),
+and `'mixed'` for different values. `preview` and `step` begin automatically.
+`step(delta)` accumulates increments. A relative change keeps mixed values mixed.
+Use `edit.sync(value)` to refresh an idle field. It returns false while editing.
+Keep draft text in the host, including incomplete expressions. A null preview
+cannot be committed. Correct the draft or call `cancel()` to restore the baseline.
+
+`parseNumberExpression` accepts a decimal, one binary operation such as `600/2`,
+or a relative operation such as `+5`, `-=5`, `*2` or `/2`. A negative literal is
+absolute by default. With `relativeMinusWhenMixed: true`, use `=-5` for an absolute
+negative value on mixed targets. Pass a typed `NumberChange` to `preview` for a custom parser.

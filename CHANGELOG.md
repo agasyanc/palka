@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add DOM-free number expressions and edit sessions in `palka/number`.
 - Compose render layers and query stable geometry with a spatial index.
 - Add native Button, Toggle and Checkbox in `palka/ui`, with optional `palka/ui.css`.
 
