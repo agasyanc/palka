@@ -386,6 +386,30 @@ A 2D context, an SVG writer or a mesh builder can consume the same commands.
 Implement `moveTo`, `lineTo`, `quadraticCurveTo`, `bezierCurveTo` and `closePath`
 on a custom sink. JavaScript consumers can pass matching objects directly.
 
+## Caching geometry
+
+`RenderCache` from `palka/rendering` stores the latest derived value for each
+source in a WeakMap. Pass a numeric version reader and a builder. Advance the
+version whenever a build input changes, including silent edits and previews.
+Use separate caches for different representations. A failed build is retried
+on the next read. Use `delete(source)` or `clear()` to discard entries.
+Resources requiring explicit disposal need their own lifetime management.
+
+```ts
+import type { PathSource } from 'palka/geometry'
+import { CanvasPathCache } from 'palka/canvas'
+
+type Outline = PathSource & { revision: number }
+const paths = new CanvasPathCache<Outline>(source => source.revision)
+function fill(ctx: CanvasRenderingContext2D, outline: Outline) {
+  ctx.fill(paths.get(outline))
+}
+```
+
+Share a Canvas cache across views using the same local geometry. Keep style,
+zoom and instance transforms outside it. Treat returned paths as read-only.
+Use `new Path2D(paths.get(outline))` if you need to modify a copy.
+
 ## Bézier curves
 
 `palka/bezier` uses Point from `palka/geometry`. A BezierSegment has four

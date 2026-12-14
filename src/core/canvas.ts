@@ -1,8 +1,26 @@
-import type { MatrixData } from 'palka/geometry'
+import { RenderCache } from './render_cache.js'
+import type { MatrixData, PathSource } from 'palka/geometry'
 import type { SurfaceMetrics } from './surface.js'
 import type { RenderContext } from 'palka/rendering'
 
 export type { SurfaceMetrics } from './surface.js'
+
+/** Cached local geometry is shared by readers. Copy it before appending commands. */
+export class CanvasPathCache<S extends PathSource = PathSource> {
+  private readonly paths: RenderCache<S, Path2D>
+
+  constructor(versionOf: (source: S) => number) {
+    this.paths = new RenderCache(versionOf, source => {
+      const path = new Path2D()
+      source.writeTo(path)
+      return path
+    })
+  }
+
+  get(source: S): Path2D { return this.paths.get(source) }
+  delete(source: S): boolean { return this.paths.delete(source) }
+  clear(): void { this.paths.clear() }
+}
 
 type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 

@@ -2,6 +2,8 @@ import { Registry, type ClassKey } from 'palka/registry'
 import type { BatchRenderer, Renderer, SceneNode } from './scene.js'
 import type { Matrix, Rectangle } from 'palka/geometry'
 
+export { RenderCache } from './render_cache.js'
+
 /** One logical view shared by render passes, independent of backing resolution. */
 export interface RenderView {
   /** World to logical screen coordinates. */
