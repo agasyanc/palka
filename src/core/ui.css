@@ -110,3 +110,26 @@
     :where(.palka-button, .palka-check, .palka-range):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
   }
 }
+
+@layer palka {
+  :where(.palka-color, .palka-opacity) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--palka-gap, .375rem);
+    min-inline-size: 0;
+  }
+  :where(.palka-color) { flex-wrap: wrap; }
+  :where(.palka-color input) {
+    box-sizing: border-box;
+    min-block-size: 24px;
+    min-inline-size: 24px;
+    inline-size: 6em;
+    font: inherit;
+  }
+  :where(.palka-opacity input) { inline-size: 4em; }
+  :where(.palka-color input[type=color]) { inline-size: 2rem; cursor: pointer; }
+  :where(.palka-color input):focus-visible {
+    outline: 2px solid var(--palka-focus, CanvasText);
+    outline-offset: 2px;
+  }
+}

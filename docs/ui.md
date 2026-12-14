@@ -122,7 +122,7 @@ negative value on mixed targets. Pass a typed `NumberChange` to `preview` for a 
 ## Text, numbers and custom fields
 
 Import `Input`, `NumberInput` and `Field` from `palka/ui`. Browser import maps
-should map both `palka/ui` and `palka/number` to the corresponding built JS files.
+should map `palka/ui`, `palka/color` and `palka/number` to the corresponding built JS files.
 The stylesheet remains optional.
 
 ```js
@@ -199,3 +199,42 @@ during an edit and never fires callbacks.
 For precise input, place a separately labelled NumberInput beside the slider.
 For existing markup pass `{ element }` with a labelled range input. The host
 keeps its layout and owns any readout. Call `destroy()` on unmount.
+
+## Editing colors across a selection
+
+Use `ColorInput` for a native picker with an optional text field and an opacity
+percentage. Pass `hex: false, hideLabel: true` for a compact, named picker.
+The host owns selection, linked palette entries and history.
+
+```js
+import { Color, applyColorChange } from 'palka/color'
+import { ColorInput } from 'palka/ui'
+
+let saved = [new Color('#f00'), new Color('#00f')]
+const show = colors => colors.forEach((c, i) => {
+  document.querySelectorAll('.shape')[i].style.background = c.toRgbaString()
+})
+const apply = change => saved.map(c => applyColorChange(c, change))
+const fill = new ColorInput({
+  label: 'Fill', value: saved[0], mixed: { rgb: true }, alpha: true,
+  onPreview: change => show(apply(change)),
+  onCommit: change => { saved = apply(change) },
+  onCancel: () => show(saved)
+})
+show(saved)
+document.querySelector('#controls').append(fill.root)
+```
+
+Changing opacity keeps the red and blue channels of each shape. RGB input
+preserves each opacity. Four or eight hex digits and CSS RGB with explicit
+alpha replace both. For your own UI use `parseColorChange(text)` and
+`applyColorChange(initial, change)` without the DOM. An alpha change takes
+a fraction from 0 to 1.
+
+Use `sync(color, { rgb: true, alpha: false })` for a new mixed selection.
+The color represents the first target. Derive every preview from each target's
+original resolved color. A refresh during an edit returns false. Cancel before
+switching targets. Enter or blur accepts valid text. Escape restores the draft's
+starting value. Native picker dialogs control their own keys and may consume
+Escape. The control handles Escape delivered to the page and treats a return
+to the original value as cancellation. Call `destroy()` on unmount.

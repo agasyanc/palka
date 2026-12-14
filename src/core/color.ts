@@ -20,15 +20,7 @@ export class Color {
   // wins over the alpha argument. Anything else throws.
   constructor(rOrString?: number | string, g: number = 0, b: number = 0, alpha: number = 1) {
     if (typeof rOrString === "string") {
-      const s = rOrString.trim();
-      let parsed: Parsed;
-      if (s.startsWith("#")) {
-        parsed = Color.parseHex(s);
-      } else if (/^rgba?\(/i.test(s)) {
-        parsed = Color.parseRgbaString(s);
-      } else {
-        throw new Error("Invalid color string format");
-      }
+      const parsed = Color.parse(rOrString.trim());
       this.r = parsed.r;
       this.g = parsed.g;
       this.b = parsed.b;
@@ -63,6 +55,13 @@ export class Color {
     return `#${((1 << 24) + (channel(this.r) << 16) + (channel(this.g) << 8) + channel(this.b))
       .toString(16)
       .slice(1)}`;
+  }
+
+  /** Parse a colour and retain whether an alpha channel was explicitly supplied. */
+  static parse(value: string): Parsed {
+    if (value.startsWith("#")) return Color.parseHex(value);
+    if (/^rgba?\(/i.test(value)) return Color.parseRgbaString(value);
+    throw new Error("Invalid color string format");
   }
 
   private static parseHex(hex: string): Parsed {
@@ -137,4 +136,29 @@ export function mixColors(top: Color, bottom: Color, t: number): Color {
     top.b * k + bottom.b * (1 - k),
     1
   );
+}
+
+/** Apply one edit to each original colour, preserving the untouched channels. */
+export type ColorChange =
+  | { readonly type: 'rgb', readonly color: Color }
+  | { readonly type: 'alpha', readonly alpha: number }
+  | { readonly type: 'set', readonly color: Color }
+
+export function applyColorChange(initial: Color, change: ColorChange): Color {
+  if (change.type === 'alpha') return initial.opacify(unit(change.alpha))
+  return change.color.opacify(change.type === 'rgb' ? initial.alpha : change.color.alpha)
+}
+
+/** Bare hex is accepted too. Only an explicit alpha replaces the target opacity. */
+export function parseColorChange(text: string): ColorChange | null {
+  const value = text.trim()
+  try {
+    const source = /^[0-9a-f]+$/i.test(value) ? '#' + value : value
+    const { r, g, b, a } = Color.parse(source)
+    if ([r, g, b].some(n => n < 0 || n > 255) || (a !== null && a > 1)) return null
+    const color = new Color(r, g, b, a ?? 1)
+    return a === null ? { type: 'rgb', color } : { type: 'set', color }
+  } catch {
+    return null
+  }
 }

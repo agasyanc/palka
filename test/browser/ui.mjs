@@ -8,15 +8,17 @@ async function fieldsPage(t) {
   const browser = await chromium.launch({ channel: 'chrome' })
   t.after(() => browser.close())
   const page = await browser.newPage()
+  const color = (await readFile('dist/color.js')).toString('base64')
   const number = (await readFile('dist/number.js')).toString('base64')
   await page.setContent(`<!doctype html><html lang="en"><title>Control tests</title>
-    <script type="importmap">{"imports":{"palka/number":"data:text/javascript;base64,${number}"}}</script>
+    <script type="importmap">{"imports":{"palka/color":"data:text/javascript;base64,${color}","palka/number":"data:text/javascript;base64,${number}"}}</script>
     <main><h1>Editor</h1><form><button type="button" class="host">Existing</button></form></main></html>`)
   await page.addStyleTag({ path: 'dist/ui.css' })
   await page.addScriptTag({ content: axe.source })
   await page.evaluate(async code => {
     const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
     window.ui = await import(url)
+    window.colors = await import('palka/color')
     URL.revokeObjectURL(url)
   }, await readFile('dist/ui.js', 'utf8'))
   return page
@@ -272,4 +274,56 @@ test('attached range supports change alone, blur, cancellation and repeated moun
   })
   assert.deepEqual(result, [true, '50', ['preview 40', 'commit 40', 'preview 50', 'commit 50',
     'preview 80', 'cancel 50', 'preview 60', 'cancel 50']])
+})
+
+test('color fields protect mixed drafts, validate, commit once and cancel native previews', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.log = []
+    window.fill = new ui.ColorInput({
+      label: 'Fill', value: new colors.Color('#abc'), mixed: { rgb: true }, alpha: true,
+      onBegin: () => log.push('begin'), onPreview: c => log.push(c.type),
+      onCommit: c => log.push('commit ' + c.type), onCancel: () => log.push('cancel')
+    })
+    document.querySelector('form').append(fill.root)
+  })
+  const hex = page.getByRole('textbox', { name: 'Fill hex value' })
+  const opacity = page.getByRole('textbox', { name: 'Fill opacity, %' })
+  const events = () => page.evaluate(() => log.splice(0))
+  assert.equal(await hex.getAttribute('placeholder'), 'Mixed')
+  await opacity.fill('25')
+  await opacity.press('Enter')
+  assert.deepEqual(await events(), ['begin', 'alpha', 'commit alpha'])
+  assert.equal(await hex.inputValue(), '')
+  await hex.fill('#1234')
+  assert.equal(await page.evaluate(() => fill.sync(new colors.Color('#fff'))), false)
+  assert.equal(await opacity.inputValue(), '26.67')
+  await hex.press('Escape')
+  assert.equal(await opacity.inputValue(), '25')
+  assert.deepEqual(await events(), ['begin','set','cancel'])
+  await hex.fill('#ff0000')
+  await hex.press('Tab')
+  assert.deepEqual(await events(), ['begin','rgb','commit rgb'])
+  await opacity.fill('30oops')
+  await opacity.press('Enter')
+  assert.equal(await opacity.getAttribute('aria-invalid'), 'true')
+  assert.match(await page.getByRole('alert').textContent(), /percentage/)
+  await opacity.press('Escape')
+  assert.equal(await opacity.inputValue(), '25')
+  assert.deepEqual(await events(), [])
+  await page.evaluate(() => {
+    fill.element.value = '#001122'
+    fill.element.dispatchEvent(new Event('input'))
+    fill.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    fill.element.dispatchEvent(new Event('change'))
+  })
+  assert.deepEqual(await events(), ['begin','rgb','cancel'])
+  assert.equal(await hex.inputValue(), '#ff0000')
+  for (const forcedColors of ['none', 'active']) {
+    await page.emulateMedia({ forcedColors })
+    assert.deepEqual(await page.evaluate(async () => (await axe.run(document)).violations.map(v => v.id)), [])
+  }
+  await hex.fill('ff000080')
+  await page.evaluate(() => fill.destroy())
+  assert.deepEqual(await events(), ['begin','set','cancel'])
 })
