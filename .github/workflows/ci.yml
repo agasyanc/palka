@@ -29,6 +29,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run check:package
+      - run: npm run pack:npm
 
   pages:
     needs: verify

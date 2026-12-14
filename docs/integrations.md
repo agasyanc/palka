@@ -2,7 +2,9 @@
 
 [Palka](../README.md) · [Live examples](https://agasyanc.github.io/palka/) · [Lifecycle examples](first-editor.md#mount-and-unmount)
 
-For a package-based project, use the [installation command](../README.md#install).
+For the short imports shown here, run `npm install palka@npm:@agasyanc/palka`.
+With `npm install @agasyanc/palka`, replace `palka/` in package imports with
+`@agasyanc/palka/`. Keep file URLs in browser import maps aligned with your server.
 The package exports named subpaths. Use the same version throughout your app so
 all views share the same classes. The framework snippets use the [example editor](../examples/layers/),
 which you can copy into your project as a starting point. Load its CSS once.

@@ -18,12 +18,27 @@ declarations and has no runtime package dependencies.
 
 ## Install
 
-Download the package from [GitHub Releases](https://github.com/agasyanc/palka/releases/tag/v1.0.1)
-or install the release archive directly:
+Install [@agasyanc/palka](https://www.npmjs.com/package/@agasyanc/palka) and import a public subpath:
 
 ```sh
-npm install https://github.com/agasyanc/palka/releases/download/v1.0.1/palka-1.0.1.tgz
+npm install @agasyanc/palka
 ```
+
+```js
+import { Point } from '@agasyanc/palka/geometry'
+
+console.log(new Point(3, 4).distance(new Point())) // 5
+```
+
+The repository examples and guides use the short name `palka/…`. To use them
+unchanged in an npm app, install with an alias instead:
+
+```sh
+npm install palka@npm:@agasyanc/palka
+```
+
+For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.0.1/palka-1.0.1.tgz).
+It uses the short name too. Both distributions expose the same 23 modules.
 
 ## Run locally
 
@@ -56,7 +71,7 @@ node examples/history.mjs
 node examples/board.mjs
 ```
 
-## Use one module
+## Use one module with the short name
 
 ```js
 import { Point } from 'palka/geometry'
@@ -103,7 +118,8 @@ WebGL, Skia text, animation, video, collaboration and UI.
 
 Run `npm test` to build and exercise the public modules. Then run
 `npm run check:package` to install the archive offline in a temporary project and
-check its JavaScript imports and TypeScript declarations. Change the TypeScript in
+check its JavaScript imports and TypeScript declarations. Run `npm run pack:npm`
+to build and verify the scoped archive for the registry. Change the TypeScript in
 `src/core`. Keep browser APIs inside adapters and add a focused test under `test`.
 When adding an entry, check its build output, exports, declarations, package files
 and import map. Test a clean installation of the tarball before release.
