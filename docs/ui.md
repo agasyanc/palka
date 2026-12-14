@@ -238,3 +238,41 @@ switching targets. Enter or blur accepts valid text. Escape restores the draft's
 starting value. Native picker dialogs control their own keys and may consume
 Escape. The control handles Escape delivered to the page and treats a return
 to the original value as cancellation. Call `destroy()` on unmount.
+
+## Select
+
+Use a native single-select field when the user chooses a value. The browser
+provides keyboard navigation, type-ahead, form submission and the platform picker.
+
+```js
+import { Select } from 'palka/ui'
+
+const axis = new Select({
+  label: 'Slant axis',
+  options: [
+    { value: 'baseline', label: 'Baseline' },
+    { label: 'Relative to selection', options: [
+      { value: 'center', label: 'Center' },
+      { value: 'top', label: 'Top', disabled: true }
+    ] }
+  ],
+  value: 'center',
+  onChange: value => console.log('Selected', value)
+})
+document.querySelector('#controls').append(axis.root)
+```
+
+- Use stable, unique string values. TypeScript users can narrow them with
+  `new Select<'baseline' | 'center' | 'top'>(...)`.
+- `setOptions(items)` updates the existing select in place. It keeps an enabled
+  selected value through renames and reordering. If the choice disappears or
+  becomes disabled, the placeholder or first enabled item is shown.
+- `sync(value)` projects the model without emitting change. An unknown value
+  clears the selection and returns false. Call it after updating options when
+  the model is authoritative. Both methods leave focus with its current owner.
+- For mixed selections pass `placeholder: 'Mixed', value: null`. A placeholder
+  reserves the empty string. Omit it to use `''` as a selectable value.
+- Use `hideLabel: true` for compact layouts. The accessible name remains on
+  `element`. For server-rendered fields use `new Select({ element, onChange })`
+  with a labelled native select. Omit options to keep the existing markup.
+  In a framework let one owner manage the option nodes. Call `destroy()` on unmount.

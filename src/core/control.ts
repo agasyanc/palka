@@ -1,5 +1,5 @@
 /** A control owns its listeners. The application owns placement and removal. */
-export abstract class Control<E extends HTMLButtonElement | HTMLInputElement> {
+export abstract class Control<E extends HTMLButtonElement | HTMLInputElement | HTMLSelectElement> {
   protected readonly lifetime = new AbortController()
 
   protected constructor(readonly element: E, disabled?: boolean) {

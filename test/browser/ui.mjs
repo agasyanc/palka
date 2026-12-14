@@ -327,3 +327,85 @@ test('color fields protect mixed drafts, validate, commit once and cancel native
   await page.evaluate(() => fill.destroy())
   assert.deepEqual(await events(), ['begin','set','cancel'])
 })
+
+test('native select keeps focus across option updates and uses browser keyboard navigation', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.log = []
+    window.choices = [
+      { value: 'a', label: 'Alpha' }, { value: 'b', label: 'Beta', disabled: true },
+      { label: 'More', options: [{ value: 'c', label: 'Charlie' }, { value: 'd', label: 'Delta' }] }
+    ]
+    window.select = new ui.Select({ label: 'Layer', options: choices, onChange: v => log.push(v) })
+    document.querySelector('form').append(select.root, document.createElement('input'))
+    select.root.nextElementSibling.setAttribute('aria-label', 'Next field')
+  })
+  const field = page.getByRole('combobox', { name: 'Layer' })
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  assert.equal(await field.evaluate(e => e === document.activeElement && getComputedStyle(e).outlineStyle === 'solid'), true)
+  await page.keyboard.press('d')
+  assert.equal(await field.inputValue(), 'd')
+  // macOS delegates arrows on collapsed selects to its native popup. Exercise
+  // native list navigation in a visible single-select list on every platform.
+  await field.evaluate(el => { el.size = 4 })
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await page.evaluate(() => select.value), 'c')
+  await page.keyboard.press('End')
+  await page.evaluate(() => { select.element.size = 0 })
+  assert.deepEqual(await page.evaluate(() => log.splice(0)), ['d','a','c','d'])
+  assert.deepEqual(await page.evaluate(() => {
+    const observer = new MutationObserver(() => {})
+    observer.observe(select.element, { childList: true, subtree: true, attributes: true })
+    select.setOptions(choices)
+    const changes = observer.takeRecords().length
+    observer.disconnect()
+    select.setOptions([{ value: 'd', label: 'Renamed' }, ...choices.slice(0, 2)])
+    const kept = [select.value, select.element.selectedOptions[0].textContent]
+    select.setOptions([{ value: 'd', label: 'Renamed', disabled: true }, choices[0]])
+    if (select.value !== 'a') throw new Error('Disabled selection was retained')
+    select.setOptions([choices[1], choices[0]])
+    return [changes, kept, select.value, document.activeElement === select.element, log]
+  }), [0, ['d','Renamed'], 'a', true, []])
+  await page.keyboard.press('Tab')
+  assert.equal(await field.evaluate(e => e === document.activeElement), false)
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await field.evaluate(e => e === document.activeElement), true)
+  for (const forcedColors of ['none', 'active']) {
+    await page.emulateMedia({ forcedColors })
+    assert.deepEqual(await page.evaluate(async () => (await axe.run(document)).violations.map(v => v.id)), [])
+  }
+})
+
+test('select supports mixed, empty values, disabled groups, attachment and teardown', async t => {
+  const page = await fieldsPage(t)
+  assert.deepEqual(await page.evaluate(() => {
+    const events = []
+    const control = new ui.Select({ label: 'Style', hideLabel: true, placeholder: 'Mixed',
+      options: [{ value: 'bold', label: 'Bold' }], onChange: v => events.push(v) })
+    const el = control.element
+    document.querySelector('form').append(control.root)
+    const initial = [control.value, el.selectedOptions[0].textContent, el.getAttribute('aria-label')]
+    control.sync('bold')
+    control.setOptions([])
+    const cleared = control.value
+    control.setOptions([{ value: 'light', label: 'Light' }])
+    const missing = control.sync('removed')
+    control.destroy()
+    const attached = new ui.Select({ element: el, onChange: v => events.push(v) })
+    attached.setOptions([{ value: '', label: 'Default' }, { label: 'Locked', disabled: true,
+      options: [{ value: 'b', label: 'Bold' }] }])
+    const change = () => el.dispatchEvent(new Event('change'))
+    attached.sync('b')
+    change()
+    attached.sync('')
+    change()
+    attached.disabled = true
+    change()
+    attached.destroy()
+    el.disabled = false
+    change()
+    return [initial, cleared, missing, attached.root === el, attached.value, events]
+  }), [[null, 'Mixed','Style'], null, false, true, '', ['']])
+})

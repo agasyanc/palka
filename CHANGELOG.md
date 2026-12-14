@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add native Select with grouped options, stable focus and silent model updates.
+
 - Add native Slider and ColorInput with cancellable previews. Browser import maps
   using `palka/ui` now need both `palka/color` and `palka/number`.
 - Add ColorChange, parseColorChange and applyColorChange for independent RGB and opacity edits.

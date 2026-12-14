@@ -133,3 +133,25 @@
     outline-offset: 2px;
   }
 }
+
+@layer palka {
+  :where(.palka-select-field) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--palka-gap, .375rem);
+    min-inline-size: 0;
+  }
+  :where(.palka-select) {
+    font: inherit;
+    color: var(--palka-text, CanvasText);
+    background-color: var(--palka-surface, Canvas);
+    border: 1px solid var(--palka-border, currentColor);
+    border-radius: var(--palka-radius, .375rem);
+    min-block-size: 24px;
+    min-inline-size: 24px;
+  }
+  :where(.palka-select):focus-visible {
+    outline: 2px solid var(--palka-focus, CanvasText);
+    outline-offset: 2px;
+  }
+}
