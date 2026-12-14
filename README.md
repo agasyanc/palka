@@ -29,6 +29,7 @@ public names before loading the application.
     "palka/events": "/palka/events.js",
     "palka/geometry": "/palka/geometry.js",
     "palka/viewport": "/palka/viewport.js",
+    "palka/canvas": "/palka/canvas.js",
     "palka/frame": "/palka/frame.js",
     "palka/dom": "/palka/dom.js",
     "palka/input": "/palka/input.js",
@@ -785,7 +786,35 @@ use geometric hit testing or the initial target on `input.pointer.start`.
 Pass `modifiers` as a snapshot or a function of the native event to override
 the default Control primary key.
 
-### Frame scheduling
+## Canvas 2D surface
+
+`palka/canvas` works with an existing Canvas 2D or OffscreenCanvas 2D context.
+It has no runtime imports. Choose your own renderer and frame source.
+
+```js
+import { CanvasSurface } from 'palka/canvas'
+import { observeSurface } from 'palka/dom'
+
+const ctx = canvas.getContext('2d')
+if (!ctx) throw new Error('Canvas 2D unavailable')
+const surface = new CanvasSurface(ctx)
+const stop = observeSurface(host, size => {
+  surface.resize(size)
+  view.resize(size.width, size.height)
+  draw(surface.beginFrame(view.camera.matrix, '#fff'))
+})
+// On unmount
+stop()
+```
+
+For a thumbnail use `surface.resize(size, { css: false })` to preserve responsive
+styles, then `surface.beginFrame()` to draw in logical units without a camera.
+Call `resize` before drawing at a custom density. Before the first resize the
+pixel scale is one. A frame clears the buffer, starts a new path and resets
+alpha, compositing and transform. Balance clips, shadows, filters and other
+drawing state with `save()` and `restore()` in the renderer.
+
+## Frame scheduling
 
 Use one scheduler per independently updated view. A renderer and a UI panel
 can each subscribe to the same model and draw at most once per scheduled frame.
