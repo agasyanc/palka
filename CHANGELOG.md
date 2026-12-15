@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Register [editor actions](docs/keyboard.md#shared-editor-actions) once and share their enabled and checked state across menus, shortcuts and controls. Browser import maps need both `palka/actions` and `palka/events`.
+- Mount and remove extensions with [EditorSession](docs/session.md). Map `palka/session` on its own.
+- Schedule edge scrolling during a drag with [AutoPanController](docs/view.md) and find matching scene ancestors with `findAncestor`.
+- Record synchronous edits with [Transaction.run](docs/editing.md#one-synchronous-edit) and group changes with `MacroCommand.combine`. Reentrant transaction calls can no longer replace the snapshots needed for rollback.
+- Release active and previous tools even when a deactivation hook throws during disposal.
+
 ## 1.2.0
 
 - Compose Canvas, HTML and SVG with [render layers](docs/scene.md). Use an ordered spatial index for repeated geometry queries.

@@ -37,8 +37,8 @@ unchanged in an npm app, install with an alias instead:
 npm install palka@npm:@agasyanc/palka
 ```
 
-For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.2.0/palka-1.2.0.tgz).
-It uses the short name too. Both distributions expose the same 32 ES modules and an optional stylesheet.
+For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.3.0/palka-1.3.0.tgz).
+It uses the short name too. This checkout builds 34 ES modules and an optional stylesheet for both distributions.
 
 Upgrading an import map from 1.1? Add `palka/events` when using `palka/input`
 or `palka/dom`. See the [module dependencies](docs/integrations.md#browser-dependencies).

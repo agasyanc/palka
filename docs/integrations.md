@@ -39,7 +39,7 @@ from the table run on their own. Bundlers resolve these imports automatically.
 
 | Module | Also map |
 | --- | --- |
-| `input`, `history`, `notifications`, `selection`, `tools` | `events` |
+| `actions`, `input`, `history`, `notifications`, `selection`, `tools` | `events` |
 | `dom` | `input`, `events` |
 | `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |
 | `bezier`, `gizmo`, `preview` | `geometry` |
