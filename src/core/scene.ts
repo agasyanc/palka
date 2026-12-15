@@ -8,6 +8,16 @@ export interface SceneNodeLike {
   readonly children: readonly SceneNodeLike[]
 }
 
+/** Walk up an acyclic parent chain, starting with the supplied node itself. */
+export function findAncestor<N extends { readonly parent: N | null }>(
+  node: N | null, matches: (candidate: N) => boolean
+): N | null {
+  for (let current = node; current; current = current.parent) {
+    if (matches(current)) return current
+  }
+  return null
+}
+
 interface Branch<N> { readonly children: readonly N[] }
 
 export interface Traversal<N> {

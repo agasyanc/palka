@@ -23,6 +23,21 @@ Both parents see a move after the tree is consistent. The update event travels
 up the tree. Pass true as the last argument to add, insertAt or remove to
 suppress notifications for that operation.
 
+### Find a container
+
+`findAncestor` tests the starting node first and stops at the nearest match.
+Start at `node.parent` to exclude the node itself. A missing start or a search
+with no match returns `null`. Only an acyclic parent chain ending in `null` is
+required. Each editor decides what to accept and how to handle a miss.
+
+```js
+import { findAncestor } from 'palka/scene'
+
+function dropTarget(hit, items) {
+  return findAncestor(hit, node => node.canAcceptChildren(items))
+}
+```
+
 ### Node transforms
 
 Use `node.translate(delta)`, `node.rotate(radians, origin?)` and

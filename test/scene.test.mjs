@@ -1,7 +1,7 @@
 import { Point, Rectangle } from 'palka/geometry'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Scene, SceneNode, traverse } from 'palka/scene'
+import { Scene, SceneNode, findAncestor, traverse } from 'palka/scene'
 import { Watcher } from 'palka/events'
 
 test('ordered traversal, immutable children, and cycle rejection', () => {
@@ -183,4 +183,20 @@ test('immediate transforms compose without a gesture and notify once per change'
   child.translate(Point.zero())
   assert.equal(updates, 3)
   assert.equal(child.dirtyTransform, false)
+})
+
+test('findAncestor includes the start, stops at the nearest match and supports plain models', () => {
+  const root = { parent: null, accepts: true }
+  const group = { parent: root, accepts: true }
+  const leaf = { parent: group, accepts: false }
+  const seen = []
+  assert.equal(findAncestor(leaf, node => { seen.push(node); return node.accepts }), group)
+  assert.deepEqual(seen, [leaf, group])
+  assert.equal(findAncestor(group, node => node.accepts), group)
+  assert.equal(findAncestor(group.parent, node => node.accepts), root)
+  assert.equal(findAncestor(leaf, () => false), null)
+  assert.equal(findAncestor(null, () => assert.fail()), null)
+  let deep = root
+  for (let i = 0; i < 20000; i++) deep = { parent: deep }
+  assert.equal(findAncestor(deep, node => node === root), root)
 })
