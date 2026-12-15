@@ -60,3 +60,6 @@ export function availableArea(frame: ScreenArea, reservations: Iterable<EdgeRese
   }
   return { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) }
 }
+
+export { resolvePlacement, type PanelLength, type PanelPlacement, type PlacementOptions } from './panel_placement.js'
+export * from './panel_layout.js'

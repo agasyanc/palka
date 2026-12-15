@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add resolvePlacement and PanelLayout with responsive bounds, stacking and
+  versioned snapshots. Browser import maps for palka/layout now also need
+  palka/events and palka/geometry.
+
 - Add moveRect and resizeRect for bounded movement and eight resize handles in palka/geometry.
 
 - Add the DOM-free palka/layout entry with PanelRegistry and availableArea.
