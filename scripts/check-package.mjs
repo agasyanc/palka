@@ -59,10 +59,20 @@ try {
 
   const entries = Object.keys(pkg.exports).filter(key => key !== './ui.css').map(key => name + key.slice(1))
   const imports = entries.map((name, i) => `export * as entry${i} from '${name}'`).join('\n')
-  writeFileSync(join(dir, 'consumer.ts'), imports)
-  execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--strict', '--noEmit',
+  writeFileSync(join(dir, 'consumer.ts'), imports + `
+    import { EditorSession, type Extension } from '${name}/session'
+    const session = new EditorSession({ active: false })
+    const activate: Extension<{ active: boolean }> = context => {
+      context.active = true
+      return () => { context.active = false }
+    }
+    session.use(activate)
+    session.dispose()
+    if (session.context.active) throw Error('Extension still active')
+  `)
+  execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--strict',
     '--target', 'ES2020', '--module', 'NodeNext', 'consumer.ts'], { cwd: dir, stdio: 'inherit' })
-  execFileSync(process.execPath, ['--input-type=module', '--eval', imports], { cwd: dir, stdio: 'inherit' })
+  execFileSync(process.execPath, ['consumer.js'], { cwd: dir, stdio: 'inherit' })
   console.log(`Verified ${name}@${pkg.version}: ${entries.length} ESM entries and their declarations`)
 } finally {
   rmSync(dir, { recursive: true, force: true })
