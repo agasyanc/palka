@@ -1,6 +1,8 @@
+import { History, Transaction } from 'palka/history'
+import { InteractionController } from 'palka/interaction'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Properties, Property, ValueType } from 'palka/properties'
+import { Properties, Property, PropertyBinding, ValueType } from 'palka/properties'
 
 test('one descriptor reads live values from plain objects without caching', () => {
   const values = new Properties()
@@ -36,4 +38,112 @@ test('document schemas share inherited descriptors and isolate dynamic axes', ()
   assert.equal(text.get('visible'), visible)
   assert.throws(() => new ValueType(' '), /non-empty/)
   assert.throws(() => base.define('', number, () => 1), /non-empty/)
+})
+
+test('live readings preserve null and undefined, use custom equality and stop at the first difference', () => {
+  let reads = 0
+  const label = new Property('label', new ValueType('label', (a, b) => a?.id === b?.id), t => {
+    reads++
+    return t.label
+  })
+  const targets = []
+  const field = new PropertyBinding(label, () => targets)
+  assert.deepEqual(field.read(), { state: 'empty' })
+  targets.push({})
+  assert.deepEqual(field.read(), { state: 'uniform', value: undefined })
+  targets[0].label = null
+  assert.deepEqual(field.read(), { state: 'uniform', value: null })
+  targets[0].label = { id: 2 }
+  targets.push({ label: { id: 2 } })
+  assert.deepEqual(field.read(), { state: 'uniform', value: { id: 2 } })
+  targets[1].label.id = 3
+  targets.push({})
+  reads = 0
+  assert.deepEqual(field.read(), { state: 'mixed' })
+  assert.equal(reads, 2)
+  assert.equal(field.editable(), false)
+  assert.equal(field.createEdit(), null)
+})
+
+test('edits check permissions again and pin unique targets while reads follow selection', () => {
+  const prop = new Property('x', new ValueType('number'), t => t.x)
+  const a = { x: 2 }, b = { x: 3 }, c = { x: 4 }
+  const selection = []
+  let edits = 0
+  const field = new PropertyBinding(prop, () => selection, {
+    canEdit: targets => targets.every(t => !t.locked),
+    edit(targets) {
+      edits++
+      assert.deepEqual(targets, [a, b])
+      const starts = targets.map(prop.get)
+      return {
+        update: delta => targets.forEach((t, i) => { t.x = starts[i] + delta }),
+        cancel() { this.update(0) },
+        commit() {}
+      }
+    }
+  })
+  assert.equal(field.createEdit(), null)
+  selection.push(a, b, a)
+  assert.equal(field.editable(), true)
+  b.locked = true
+  assert.equal(field.createEdit(), null)
+  assert.equal(edits, 0)
+  b.locked = false
+  const controller = new InteractionController()
+  controller.begin(field.createEdit())
+  selection.splice(0, 3, c)
+  controller.update(1)
+  controller.update(5)
+  assert.deepEqual([a.x, b.x, c.x], [7, 8, 4])
+  assert.deepEqual(field.read(), { state: 'uniform', value: 4 })
+  controller.cancel()
+  assert.deepEqual([a.x, b.x, c.x], [2, 3, 4])
+  assert.equal(edits, 1)
+})
+
+test('one transaction per edit, including rollback when a later target fails', () => {
+  const targets = [2, 4].map(x => ({
+    x, captureSnapshot() { return this.x }, applySnapshot(value) { this.x = value }
+  }))
+  const history = new History()
+  const controller = new InteractionController()
+  const x = new Property('x', new ValueType('number'), item => item.x)
+  const field = new PropertyBinding(x, () => targets, {
+    edit(items) {
+      const tx = new Transaction()
+      return {
+        begin() { tx.begin(items) },
+        update(factor) {
+          for (const item of items) {
+            const next = tx.initialSnapshot(item) * factor
+            if (next > 10) throw new RangeError('Outside range')
+            item.x = next
+          }
+        },
+        commit() { tx.commit(history) },
+        cancel() { tx.cancel() }
+      }
+    }
+  })
+  controller.begin(field.createEdit())
+  assert.throws(() => controller.update(3), RangeError)
+  assert.equal(controller.active, false)
+  assert.deepEqual(targets.map(x.get), [2, 4])
+  assert.equal(history.canUndo, false)
+  controller.begin(field.createEdit())
+  controller.update(1)
+  controller.commit()
+  assert.equal(history.canUndo, false)
+  controller.begin(field.createEdit())
+  controller.update(0)
+  assert.deepEqual(field.read(), { state: 'uniform', value: 0 })
+  controller.update(2)
+  assert.equal(history.canUndo, false)
+  controller.commit()
+  history.undo()
+  assert.deepEqual(targets.map(x.get), [2, 4])
+  assert.equal(history.canUndo, false)
+  history.redo()
+  assert.deepEqual(targets.map(x.get), [4, 8])
 })

@@ -1,3 +1,5 @@
+import type { Interaction } from './interaction.js'
+
 function key(id: string): string {
   if (!id.trim()) throw new Error('Expected a non-empty id')
   return id
@@ -48,4 +50,47 @@ export class Properties<T> implements Iterable<Entry<T>> {
   get(id: string): Entry<T> | undefined { return this.entries.get(id) }
 
   [Symbol.iterator](): IterableIterator<Entry<T>> { return this.entries.values() }
+}
+
+export type Reading<V> =
+  | { state: 'empty' }
+  | { state: 'mixed' }
+  | { state: 'uniform', value: V }
+
+export interface PropertyEditing<T, C> {
+  canEdit?(targets: readonly T[]): boolean
+  edit(targets: readonly T[]): Interaction<C>
+}
+
+/** Read the live selection. Each edit owns a separate snapshot of its membership. */
+export class PropertyBinding<T, V, C = V> {
+  constructor(
+    readonly property: Property<T, V>,
+    private readonly targets: () => readonly T[],
+    private readonly editing?: PropertyEditing<T, C>
+  ) {}
+
+  read(): Reading<V> {
+    const targets = this.targets()
+    if (!targets.length) return { state: 'empty' }
+    const { get, type } = this.property
+    const value = get(targets[0])
+    for (let i = 1; i < targets.length; i++) {
+      if (!type.equals(value, get(targets[i]))) return { state: 'mixed' }
+    }
+    return { state: 'uniform', value }
+  }
+
+  private allowed(targets: readonly T[]): boolean {
+    return !!this.editing && targets.length > 0 && (this.editing.canEdit?.(targets) ?? true)
+  }
+
+  editable(): boolean { return this.allowed(this.targets()) }
+
+  createEdit(): Interaction<C> | null {
+    if (!this.editing) return null
+    const targets = this.targets()
+    if (!this.allowed(targets)) return null
+    return this.editing.edit([...new Set(targets)])
+  }
 }

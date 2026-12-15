@@ -36,11 +36,22 @@ try {
   assert.deepEqual(readFileSync(join(root, 'dist/ui.css')), readFileSync('src/core/ui.css'))
   // The standalone clipboard entry must be usable without TypeScript's DOM library.
   writeFileSync(join(dir, 'clipboard.ts'), `
-    import { Properties, ValueType } from '${name}/properties'
+    import { Properties, PropertyBinding, ValueType } from '${name}/properties'
     const pictures = new Properties<{ opacity: number }>()
     const number = new ValueType<number>('number')
     const opacity = pictures.define('opacity', number, picture => picture.opacity)
     const value: number = opacity.get({ opacity: 0 })
+    const binding = new PropertyBinding(opacity, () => [{ opacity: 0 }], {
+      edit: targets => ({
+        update(change: { delta: number }) { targets[0].opacity += change.delta },
+        commit() {}, cancel() {}
+      })
+    })
+    const reading = binding.read()
+    if (reading.state === 'uniform') reading.value.toFixed()
+    binding.createEdit()?.update({ delta: 1 })
+    // @ts-expect-error the edit accepts a delta operation
+    if (false) binding.createEdit()?.update(1)
     if (value !== 0) throw Error('Invalid opacity')
     // @ts-expect-error a numeric property cannot return a string
     pictures.define('bad', number, () => 'oops')
