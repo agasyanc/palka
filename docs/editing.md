@@ -294,3 +294,42 @@ history.redo() // x is 42
 
 Run `node examples/history.mjs` after building to see a drag, undo and redo
 using Point from the geometry module.
+
+### One synchronous edit
+
+Use `run` for a button or shortcut. List every model the edit may change,
+including dependent handles. Reuse the same transaction between edits.
+
+```js
+const edit = new Transaction()
+edit.run(history, [item], () => { item.x += 10 })
+history.undo()
+```
+
+An unchanged edit returns `null` and keeps redo available. If the callback or
+final snapshot fails, Palka restores the tracked models and releases the
+snapshots. Recording is the handoff to history. An error from a history
+listener can happen after insertion, so it does not trigger a second rollback.
+
+Finish asynchronous work before calling `run`. A returned promise is rejected
+as a programming error and Palka cannot cancel work scheduled after an await.
+For pointer gestures use `begin`, `commit` and `cancel`. Calling `run` on an
+active transaction throws and leaves that gesture intact.
+
+### Combine already applied edits
+
+Pass `null` instead of a history to collect a change for a larger operation.
+Record the result once. The caller owns rollback between independent edits.
+
+```js
+import { MacroCommand } from 'palka/history'
+
+const move = edit.run(null, [item], () => { item.x += 5 })
+const align = edit.run(null, [item], () => { item.x = Math.round(item.x / 10) * 10 })
+const entry = MacroCommand.combine([move, align])
+if (entry) history.record(entry)
+```
+
+`combine` skips nulls, preserves a single command and constructs a macro for
+two or more commands. Undo runs in reverse order. Call it on a subclass to
+retain custom group behavior.

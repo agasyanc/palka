@@ -118,3 +118,77 @@ test('initial snapshots are shared only for the current transaction and target',
   tx.cancel()
   assert.equal(tx.initialSnapshot(b), undefined)
 })
+
+test('run records one edit before releasing targets and skips unchanged edits', () => {
+  const history = new History(), a = counter(), b = counter()
+  const tx = new Transaction()
+  history.watch('record', () => assert.equal(tx.initialSnapshot(a).values[0], 0))
+  const change = tx.run(history, [a, b], () => { a.value++; b.value++ })
+  assert.equal(history.current, change)
+  assert.equal(tx.initialSnapshot(a), undefined)
+  assert.equal(tx.run(history, [a], () => {}), null)
+  history.undo()
+  assert.deepEqual([a.value, b.value, history.canUndo], [0, 0, false])
+  history.redo()
+  assert.deepEqual([a.value, b.value], [1, 1])
+})
+
+test('run restores failed edits and snapshot failures, preserves redo and releases holds', () => {
+  let held = false
+  class Held extends Transaction {
+    prepare() { held = true }
+    discard() { super.discard(); held = false }
+  }
+  const history = new History(), tx = new Held(), a = counter()
+  tx.run(history, [a], () => a.value++)
+  history.undo()
+  const snapshot = a.captureSnapshot
+  a.captureSnapshot = function () {
+    if (this.value === 2) throw Error('snapshot')
+    return snapshot.call(this)
+  }
+  for (const edit of [
+    () => { a.value++; throw Error('edit') },
+    () => { a.value = 2 },
+    () => { a.value++; tx.run(history, [a], () => {}) },
+    async () => { a.value++ }
+  ]) {
+    assert.throws(() => tx.run(history, [a], edit), /edit|snapshot|already active|synchronous/)
+    assert.equal(a.value, 0)
+    assert.equal(held, false)
+  }
+  history.redo()
+  assert.equal(a.value, 1)
+  tx.begin([a])
+  a.value++
+  assert.throws(() => tx.run(history, [], () => {}), /already active/)
+  tx.cancel()
+  assert.equal(a.value, 1)
+})
+
+test('record errors release snapshots without reverting an appended change', () => {
+  const history = new History(), tx = new Transaction(), a = counter()
+  const sink = { record(change) { history.record(change); throw Error('listener') } }
+  assert.throws(() => tx.run(sink, [a], () => a.value++), /listener/)
+  assert.equal(a.value, 1)
+  assert.equal(tx.initialSnapshot(a), undefined)
+  history.undo()
+  assert.equal(a.value, 0)
+})
+
+test('combine preserves single command identity and custom macro behavior', () => {
+  class Group extends MacroCommand {}
+  const history = new History(), tx = new Transaction(), a = counter()
+  const first = tx.run(null, [a], () => a.value++)
+  const second = tx.run(null, [a], () => a.value++)
+  assert.equal(history.canUndo, false)
+  assert.equal(Group.combine([null]), null)
+  assert.equal(Group.combine([null, first]), first)
+  const group = Group.combine([first, null, second])
+  assert.ok(group instanceof Group)
+  history.record(group)
+  history.undo()
+  assert.equal(a.value, 0)
+  history.redo()
+  assert.equal(a.value, 2)
+})

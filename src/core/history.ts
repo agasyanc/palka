@@ -53,6 +53,7 @@ export function snapshotsEqual(a: unknown, b: unknown): boolean {
 }
 
 export class Transaction {
+    private active = false
     private before = new Map<Snapshotable<unknown>, unknown>()
 
     constructor(private readonly equal = snapshotsEqual) {}
@@ -62,6 +63,7 @@ export class Transaction {
     begin(targets: readonly Snapshotable<unknown>[]): void {
         this.discard()
         try {
+            this.active = true
             this.prepare(targets)
             this.before = new Map(targets.map(target => [target, target.captureSnapshot()]))
         } catch (error) {
@@ -91,6 +93,31 @@ export class Transaction {
         return before.size ? this.change(before, after) : null
     }
 
+    /** Apply one synchronous edit. Pass null to compose the returned change yourself. */
+    run<R>(history: Pick<History, 'record'> | null, targets: readonly Snapshotable<unknown>[],
+           edit: () => R extends PromiseLike<unknown> ? never : R): Command | null {
+        if (this.active) throw new Error('Transaction already active')
+        this.begin(targets)
+        try {
+            let change: Command | null
+            try {
+                const result = edit()
+                if (result != null && typeof (result as { then?: unknown }).then === 'function') {
+                    throw new TypeError('Transaction.run requires a synchronous edit')
+                }
+                change = this.changes()
+            } catch (error) {
+                this.restorePreview()
+                throw error
+            }
+            // A history listener may throw after the change is already on the stack.
+            if (change) history?.record(change)
+            return change
+        } finally {
+            this.discard()
+        }
+    }
+
     commit(history: Pick<History, 'record'>): void {
         const change = this.changes()
         if (change) history.record(change)
@@ -113,12 +140,22 @@ export class Transaction {
     }
 
     discard(): void {
+        this.active = false
         this.before.clear()
     }
 }
 
 export class MacroCommand<C extends Command = Command> implements Command {
     constructor(protected readonly commands: readonly C[]) {}
+
+    /** Keep a single command's identity and use the calling subclass for groups. */
+    static combine<T extends Command>(this: new (commands: readonly T[]) => Command,
+                                      commands: readonly (T | null)[]): Command | null {
+        const present = commands.filter((command): command is T => command !== null)
+        if (!present.length) return null
+        return present.length === 1 ? present[0] : new this(present)
+    }
+
     validate(direction: 'execute' | 'undo'): void {
         for (const command of this.commands) command.validate?.(direction);
     }
