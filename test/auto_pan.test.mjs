@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { AutoPan, Camera } from 'palka/camera'
+import { AutoPan, AutoPanController, Camera } from 'palka/camera'
 import { Point, Rectangle } from 'palka/geometry'
 
 const area = new Rectangle(20, 10, 400, 200)
@@ -35,4 +35,89 @@ test('tiny views keep a neutral center and empty views or paused clocks do not m
   assert.ok(pan.step(Point.zero(), small, -1).is_zero)
   assert.throws(() => new AutoPan({ margin: 0 }), RangeError)
   assert.throws(() => new AutoPan({ maxSpeed: Infinity }), RangeError)
+})
+
+function loop(options = {}) {
+  let time = 0, id = 0
+  const queue = new Map(), moves = []
+  const controller = new AutoPanController({
+    bounds: () => area,
+    pan: delta => moves.push(delta),
+    now: () => time,
+    frames: {
+      requestAnimationFrame(fn) { queue.set(id, fn); return id++ },
+      cancelAnimationFrame(key) { queue.delete(key) }
+    },
+    ...options
+  })
+  return {
+    controller, moves, queue,
+    tick(ms = 20) {
+      time += ms
+      for (const [key, fn] of [...queue]) {
+        if (queue.delete(key)) fn()
+      }
+    }
+  }
+}
+
+test('updates coalesce and a stationary pointer keeps moving with a capped frame interval', () => {
+  const { controller, queue, moves, tick } = loop({ maxSpeed: 500 })
+  controller.update({ x: 20, y: 80 })
+  tick(0)
+  const pointer = { x: 420, y: 80 }
+  controller.update(pointer)
+  pointer.x = 100
+  assert.equal(queue.size, 1)
+  tick()
+  tick(2000)
+  assert.deepEqual(moves.map(p => p.x), [-10, -25])
+  controller.update(pointer)
+  tick()
+  assert.equal(queue.size, 0)
+  tick(5000)
+  controller.update({ x: 20, y: 80 })
+  tick()
+  assert.equal(moves[2].x, 10)
+})
+
+test('current bounds, stop and destruction prevent stale frames', () => {
+  let width = 400
+  const { controller, queue, moves, tick } = loop({ bounds: () => ({ width, height: 200 }) })
+  const edge = { x: 400, y: 100 }
+  controller.update(edge)
+  controller.stop()
+  assert.equal(queue.size, 0)
+  controller.update(edge)
+  tick()
+  width = 600
+  tick()
+  assert.equal(queue.size, 0)
+  width = 400
+  controller.update(edge)
+  controller.destroy()
+  controller.update(edge)
+  tick()
+  assert.equal(queue.size, 0)
+  assert.equal(moves.length, 1)
+})
+
+test('a pan callback can end the gesture or fail without leaving a frame behind', () => {
+  let calls = 0
+  const { controller, queue, tick } = loop({ pan(delta, position) {
+    assert.deepEqual(position, pointer)
+    assert.equal(delta.x, 18)
+    if (++calls === 1) controller.stop()
+    else throw Error('preview failed')
+  } })
+  const pointer = { x: 20, y: 100 }
+  controller.update(pointer)
+  tick()
+  assert.equal(queue.size, 0)
+  controller.update(pointer)
+  assert.throws(() => tick(), /preview failed/)
+  assert.equal(queue.size, 0)
+  controller.update(pointer)
+  assert.equal(queue.size, 1)
+  controller.stop()
 })

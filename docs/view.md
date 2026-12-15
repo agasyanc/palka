@@ -215,6 +215,35 @@ or teardown. Reuse the current preview and commit once on release.
 Speed increases quadratically toward an edge and stays capped outside
 the view, including diagonal motion. The example limits long frame gaps.
 
+### Let Palka schedule frames
+
+Use one `AutoPanController` per view when the editor has no continuous
+frame loop. Pass local pointer coordinates after the drag threshold.
+The controller copies the latest coordinates, reads fresh bounds each frame
+and limits a long frame to 50 ms of travel.
+
+```js
+import { AutoPanController } from 'palka/camera'
+
+function createEdgeScroll(view, preview) {
+  return new AutoPanController({
+    bounds: () => view,
+    pan(delta, pointer) {
+      view.camera.panBy(delta)
+      preview(view.toWorld(pointer.x, pointer.y))
+    }
+  })
+}
+```
+
+Call `scroll.update(pointer)` alongside the normal drag preview. The frame callback
+refreshes it while scrolling with a stationary pointer. Keep the original
+drag anchor and read live modifiers. Stop before commit or cancellation,
+including tool changes and focus loss. Destroy the controller on unmount.
+Returning to the center stops the loop on the next frame. A later update
+can restart it. For tests or other hosts, supply a frame source through
+`frames` and a monotonic millisecond clock through `now`.
+
 ## Input
 
 `palka/input` exports the TypeScript types `InputEvent<Target>`, `InputType`,
