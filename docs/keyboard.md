@@ -68,3 +68,62 @@ Call the returned cleanup in a React effect, a Vue unmount hook or Stimulus disc
   Pass a [TextInput](text-input.md) instance or its textarea to `textInput`. The dedicated textarea gets one keyboard route. Insert text from input
   and composition events. Keep clipboard and document history in the host.
   Ordinary fields retain native editing when you omit document scopes.
+
+## Shared editor actions
+
+Create one collection per editor. A button, menu item and key binding can
+share one action. Each surface chooses its own layout, focus and shortcuts.
+With a browser import map, map both `palka/actions` and `palka/events`.
+
+```ts
+import { Actions, type Action } from '@agasyanc/palka/actions'
+import { Shortcuts } from '@agasyanc/palka/shortcuts'
+
+const actions = new Actions()
+const keys = new Shortcuts()
+const view = { grid: false, editing: true }
+const grid: Action = {
+  id: 'view.grid',
+  label: 'Show grid',
+  enabled: () => view.editing,
+  checked: () => view.grid,
+  run() {
+    view.grid = !view.grid
+    actions.invalidate()
+  }
+}
+const remove = actions.register(grid)
+const unbind = keys.register('Shift+G', {
+  scope: 'canvas',
+  run() { actions.run(grid.id) }
+})
+
+function connect(button: HTMLButtonElement) {
+  function refresh() {
+    button.textContent = grid.label
+    button.disabled = !actions.enabled(grid.id)
+    button.setAttribute('aria-pressed', String(actions.checked(grid.id)))
+  }
+  const click = () => { actions.run(grid.id) }
+  refresh()
+  const unsubscribe = actions.watch('change', refresh)
+  button.addEventListener('click', click)
+  return () => {
+    unsubscribe()
+    button.removeEventListener('click', click)
+  }
+}
+// On teardown disconnect the button, then call unbind() and remove().
+```
+
+Registration and removal emit `change`. Call `invalidate()` when external
+state changes, for example from a selection watcher. Queries read live
+values. Invalidation never scans the collection. Iterate with `for...of`
+to populate a command palette. Duplicate IDs throw within one collection.
+
+`actions.run(id)` checks availability again and returns false for a missing
+or disabled action. Otherwise it returns true or a promise resolving to true.
+Errors propagate to the caller. Handle rejected promises at the UI boundary.
+The shortcut above consumes its key even when the action is unavailable.
+Use a shortcut's `when` predicate if another scope should get a chance.
+Actions that edit a document should use the editor's [history](editing.md).

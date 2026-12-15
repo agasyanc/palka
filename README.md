@@ -115,6 +115,7 @@ Each name below is a public subpath under `palka/`.
 | Copying selections, choosing formats and lazy encoding | [Clipboard](docs/clipboard.md) | `clipboard` |
 | System clipboard, editor focus and native fields | [Browser clipboard](docs/clipboard.md#browser-clipboard) | `dom-clipboard`, `clipboard`, `dom`, `input`, `events` |
 | IME, mobile text edits and caret positioning | [Text input](docs/text-input.md) | `text-input` |
+| [Shared editor actions](docs/keyboard.md#shared-editor-actions) | [Keyboard](docs/keyboard.md) | `actions` |
 | Keyboard shortcuts, text focus and held keys | [Keyboard](docs/keyboard.md) | `shortcuts`, `dom` |
 | Contextual property sections and scheduling | [Inspector](docs/inspector.md) | `inspector` |
 | Messages, recovery actions and connection status | [Notifications](docs/notifications.md) | `notifications`, `events` |

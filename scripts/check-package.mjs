@@ -36,6 +36,11 @@ try {
   assert.deepEqual(readFileSync(join(root, 'dist/ui.css')), readFileSync('src/core/ui.css'))
   // The standalone clipboard entry must be usable without TypeScript's DOM library.
   writeFileSync(join(dir, 'clipboard.ts'), `
+    import { Actions, type Action } from '${name}/actions'
+    const actions = new Actions()
+    const toggle: Action = { id: 'grid', label: 'Grid', run() {} }
+    actions.register(toggle)
+    if (actions.run('grid') !== true) throw Error('Synchronous action failed')
     import { Clipboard, ClipboardCodec, ClipboardData, type ClipboardValue } from '${name}/clipboard'
     class Label extends ClipboardCodec<string> {
       readonly type = 'text/plain'
