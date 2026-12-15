@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [Scrollbars and scrollbarGeometry](docs/view.md#scrollbars) to `palka/camera` for renderer-independent navigation.
+
 - Add Toast and ToastRegion to `palka/ui` with keyboard actions and pausable timers.
 
 - Add [Notifications](docs/notifications.md) with stable IDs, immutable snapshots

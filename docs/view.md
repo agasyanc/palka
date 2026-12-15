@@ -4,6 +4,7 @@
 
 - [Viewport](#viewport)
 - [Camera](#camera)
+- [Scrollbars](#scrollbars)
 - [Auto-pan during a drag](#auto-pan-during-a-drag)
 - [Input](#input)
 - [Browser input](#browser-input)
@@ -111,6 +112,79 @@ function wheel(input) { controls.wheel(input, input.modifiers.ctrl ? 'zoom' : 'p
 Redraw the preview on drag, release and cancellation. Call `controls.cancel()`
 on interruption. Panning is immediate. The optional `horizontal` wheel mode
 redirects vertical-only scrolling to the horizontal axis.
+
+## Scrollbars
+
+Use `Scrollbars` from `palka/camera` for two overlay tracks on a freely pannable
+surface. The camera owns the position. The application supplies world bounds,
+input routing, visibility and rendering. A Canvas overlay, SVG or WebGL pass
+can all use the same rectangles.
+
+```js
+import { Camera, Scrollbars } from 'palka/camera'
+import { Rectangle } from 'palka/geometry'
+
+const camera = new Camera()
+let content = new Rectangle(-100, 0, 4000, 1200)
+const bars = new Scrollbars({
+  camera,
+  bounds: () => content,
+  padding: 120,
+  hitSize: 16,
+  onChange: () => requestOverlay()
+})
+bars.resize(800, 600)
+
+function requestOverlay() {
+  // Schedule a pass in your renderer.
+}
+const stop = camera.watch('change', requestOverlay)
+function render(draw) {
+  for (const axis of ['horizontal', 'vertical']) {
+    if (!bars.needed(axis)) continue
+    const { track, thumb } = bars.geometry(axis)
+    draw(track, thumb, bars.hovered === axis || bars.active === axis)
+  }
+}
+
+function updateDocument(nextBounds) {
+  content = nextBounds
+  bars.invalidate()
+  requestOverlay()
+}
+// On teardown, unsubscribe with stop().
+```
+
+- **Coordinates.** Pass local screen coordinates to `pointerdown` and
+  `pointermove`. Size, padding, thickness and hit size are logical pixels.
+  Apply the backing surface pixel ratio only when drawing.
+- **Bounds.** Return a world-space rectangle or `null`. The first relevant
+  query snapshots it. Call `invalidate()` after edits, undo or a document
+  replacement. Camera movement and `resize(width, height)` reuse the snapshot.
+  The range covers the union of content and view plus padding. When the
+  content fits entirely inside the view, that axis needs no track.
+- **Gestures.** If `pointerdown(point)` returns true, capture that pointer
+  and route its moves and release exclusively to the scrollbars. An empty
+  track press centers the thumb under the pointer. The range is fixed for
+  that drag. Call `pointerup()` to finish or `cancel()` to restore the initial
+  pan at the same zoom. A resize ends the drag. Notify `pointerleave()`
+  when the pointer leaves the surface. Keep pointer capture and focus
+  policy in the host, for example with [DomInput](#browser-input).
+- **Visibility.** `needed(axis)` handles overflow and tiny tracks.
+  `onChange` requests feedback for hover and drag transitions. The host can
+  keep tracks visible, fade them or supply keyboard-accessible DOM controls.
+
+For a timeline or a fixed document range, calculate one axis directly.
+The track starts at zero. Use the same units for view, extent and offset.
+
+```js
+import { scrollbarGeometry } from 'palka/camera'
+
+// 10 seconds visible, starting 15 seconds into a 40-second clip.
+const axis = scrollbarGeometry({ track: 200, view: 10, extent: 40, offset: 15 })
+// start = 75 px, length = 50 px, travel = 150 px, range = 30 seconds
+const secondsPerPixel = axis.travel ? axis.range / axis.travel : 0
+```
 
 ## Auto-pan during a drag
 
