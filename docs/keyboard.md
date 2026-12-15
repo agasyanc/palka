@@ -65,6 +65,6 @@ Call the returned cleanup in a React effect, a Vue unmount hook or Stimulus disc
   the physical key even after focus or modifiers change. Blur and disposal
   release outstanding holds. Use cancel when abandoning an interaction.
 - The adapter skips prevented, composing, dead-key and AltGraph presses.
-  The dedicated textarea gets one keyboard route. Insert text from input
+  Pass a [TextInput](text-input.md) instance or its textarea to `textInput`. The dedicated textarea gets one keyboard route. Insert text from input
   and composition events. Keep clipboard and document history in the host.
   Ordinary fields retain native editing when you omit document scopes.

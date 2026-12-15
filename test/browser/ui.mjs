@@ -656,3 +656,70 @@ test('vertical toolbar handles changing controls without stealing focus from out
   await page.keyboard.press('ArrowUp')
   assert.equal(await page.evaluate(() => document.activeElement.value), '11')
 })
+
+test('TextInput commits Chrome composition once, routes mobile edits and releases its buffer', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(async code => {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+    const { TextInput } = await import(url)
+    URL.revokeObjectURL(url)
+    window.events = []
+    const input = window.buffer = new TextInput({
+      label: 'Board text',
+      onText: text => events.push(text),
+      onCompositionStart: () => events.push('start'),
+      onCompositionEnd: text => events.push(['end', text]),
+      onEdit: edit => { events.push(edit); return true }
+    })
+    input.attach(document.querySelector('main'))
+    input.position(21.3, 37.6)
+    input.focus()
+  }, await readFile('dist/text-input.js', 'utf8'))
+  assert.deepEqual(await page.evaluate(() => [buffer.focused, buffer.element.tabIndex,
+    buffer.element.getAttribute('aria-label'), buffer.element.style.left, buffer.element.style.top]),
+    [true, -1, 'Board text', '21px', '38px'])
+  const session = await page.context().newCDPSession(page)
+  const compose = text => session.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+  await compose('ni')
+  await compose('你')
+  assert.deepEqual(await page.evaluate(() => events), ['start'])
+  await session.send('Input.insertText', { text: '你' })
+  await page.keyboard.insertText('🙂')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await page.evaluate(() => events), ['start', '你', ['end','你'], '🙂', 'insertLineBreak'])
+  await compose('cancel')
+  await compose('')
+  assert.deepEqual(await page.evaluate(() => events.slice(-2)), ['start', ['end','']])
+  assert.deepEqual(await page.evaluate(() => {
+    buffer.destroy()
+    buffer.destroy()
+    return [buffer.element.isConnected, buffer.focused]
+  }), [false, false])
+})
+
+test('TextInput preserves a host-owned field and ignores late composition after reset', async t => {
+  const page = await fieldsPage(t)
+  const result = await page.evaluate(async code => {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+    const { TextInput } = await import(url)
+    URL.revokeObjectURL(url)
+    const field = document.createElement('textarea')
+    field.style.left = '5px'
+    document.body.append(field)
+    const received = []
+    const input = new TextInput({ element: field, onText: text => received.push(text) })
+    input.position(15, 50)
+    input.focus()
+    field.dispatchEvent(new CompositionEvent('compositionstart'))
+    field.value = 'draft'
+    input.reset()
+    field.dispatchEvent(new CompositionEvent('compositionend', { data: 'old' }))
+    field.value = 'next'
+    field.dispatchEvent(new InputEvent('input'))
+    input.destroy()
+    field.value = 'after'
+    field.dispatchEvent(new InputEvent('input'))
+    return [received, field.style.left, field.style.top, field.isConnected, field.value]
+  }, await readFile('dist/text-input.js', 'utf8'))
+  assert.deepEqual(result, [['next'], '5px', '', true, 'after'])
+})

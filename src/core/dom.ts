@@ -198,7 +198,7 @@ export function composingKey(event: KeyboardEvent): boolean {
 }
 
 export interface DomKeyboardOptions {
-  textInput?: HTMLTextAreaElement
+  textInput?: HTMLTextAreaElement | { readonly element: HTMLTextAreaElement, readonly isComposing: boolean }
   keydown(event: KeyboardEvent, focus: KeyboardFocus): void
   keyup?(event: KeyboardEvent, focus: KeyboardFocus): void
   /** Release held keys before a focused widget can stop propagation. */
@@ -215,14 +215,16 @@ export class DomKeyboard {
   attach(signal?: AbortSignal): void {
     if (this.lifetime || signal?.aborted) return
     const lifetime = this.lifetime = new AbortController()
-    const { textInput } = this.options
+    const input = this.options.textInput
+    const source = input && 'element' in input ? input : undefined
+    const textInput = input && 'element' in input ? input.element : input
     const view = (this.root as HTMLElement).ownerDocument?.defaultView ?? this.root
     const events = { signal: lifetime.signal }
     let composing = false
     const route = (event: Event) => {
       const e = event as KeyboardEvent
       if (textInput && e.target === textInput && e.currentTarget !== textInput) return
-      if (e.defaultPrevented || composingKey(e) || (composing && e.target === textInput)) return
+      if (e.defaultPrevented || composingKey(e) || ((source?.isComposing ?? composing) && e.target === textInput)) return
       const focus = keyboardFocus(e, textInput)
       if (e.type === 'keydown') this.options.keydown(e, focus)
       else this.options.keyup?.(e, focus)
@@ -231,8 +233,11 @@ export class DomKeyboard {
       this.root.addEventListener(type, route, events)
       textInput?.addEventListener(type, route, events)
     }
-    textInput?.addEventListener('compositionstart', () => { composing = true }, events)
-    textInput?.addEventListener('compositionend', () => { composing = false }, events)
+    if (textInput && !source) {
+      textInput.addEventListener('compositionstart', () => { composing = true }, events)
+      textInput.addEventListener('compositionend', () => { composing = false }, events)
+      textInput.addEventListener('blur', () => { composing = false }, events)
+    }
     view.addEventListener('keyup', e => {
       if (this.options.release?.(e as KeyboardEvent)) e.preventDefault()
     }, { ...events, capture: true })
