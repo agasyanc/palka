@@ -578,3 +578,81 @@ test('context menu binds pointer and keyboard, reports errors and releases its h
   await page.keyboard.press('Shift+F10')
   assert.equal(await page.locator('[role=menu]').count(), 0)
 })
+
+test('toolbar uses one tab stop, leaves activation to buttons and restores host markup', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const host = document.createElement('div')
+    host.innerHTML = '<button>Move</button><button disabled>Disabled</button><button hidden>Hidden</button><button tabindex="-1">Pen</button>'
+    const after = document.createElement('button')
+    after.textContent = 'After'
+    document.querySelector('main').append(host, after)
+    window.bar = new ui.Toolbar({ element: host, label: 'Tools' })
+    window.count = 0
+    host.onclick = () => count++
+  })
+  const focus = () => page.evaluate(() => document.activeElement.textContent)
+  const press = k => page.keyboard.press(k)
+  await press('Tab')
+  await press('Tab')
+  assert.equal(await focus(), 'Move')
+  await press('ArrowRight')
+  assert.equal(await focus(), 'Pen')
+  assert.equal(await page.evaluate(() => count), 0)
+  await press('Space')
+  await press('Enter')
+  assert.equal(await page.evaluate(() => count), 2)
+  await press('Tab')
+  assert.equal(await focus(), 'After')
+  await press('Shift+Tab')
+  assert.equal(await focus(), 'Pen')
+  await press('ArrowRight')
+  assert.equal(await focus(), 'Move')
+  await press('End')
+  assert.equal(await focus(), 'Pen')
+  await press('Home')
+  await page.evaluate(() => { bar.element.children[1].disabled = false; bar.element.dir = 'rtl' })
+  await press('ArrowRight')
+  assert.equal(await focus(), 'Pen')
+  assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations.map(v => v.id)), [])
+  assert.deepEqual(await page.evaluate(() => {
+    bar.destroy()
+    bar.destroy()
+    return [bar.element.getAttribute('role'), ...Array.from(bar.element.children, e => e.getAttribute('tabindex'))]
+  }), [null, null, null, null, '-1'])
+})
+
+test('vertical toolbar handles changing controls without stealing focus from outside or fields', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.bar = new ui.Toolbar({ label: 'Actions', orientation: 'vertical' })
+    document.querySelector('main').append(bar.element)
+    for (const label of ['One', 'Two', 'Three']) bar.add(new ui.Button({ label }).element)
+    bar.separator()
+    bar.element.firstChild.focus()
+  })
+  const focus = () => page.evaluate(() => document.activeElement.textContent)
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await focus(), 'Two')
+  await page.evaluate(() => document.activeElement.remove())
+  assert.equal(await focus(), 'Three')
+  await page.evaluate(() => { document.activeElement.disabled = true })
+  assert.equal(await focus(), 'One')
+  await page.evaluate(() => {
+    document.querySelector('.host').focus()
+    bar.element.firstChild.hidden = true
+    bar.element.append(new ui.Button({ label: 'Four' }).element)
+  })
+  assert.equal(await focus(), 'Existing')
+  await page.keyboard.press('Tab')
+  assert.equal(await focus(), 'Four')
+  await page.evaluate(() => {
+    const input = document.createElement('input')
+    input.type = 'number'
+    input.value = '10'
+    bar.element.append(input)
+    input.focus()
+  })
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await page.evaluate(() => document.activeElement.value), '11')
+})

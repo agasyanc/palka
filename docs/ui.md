@@ -377,3 +377,58 @@ function dispose() {
 - Import the optional ui.css or supply `classes` with menu, item, disabled,
   shortcut and divider keys. Each supplied class string replaces the default
   for that part. Keep a visible focus indicator, including on disabled items.
+
+## Toolbar
+
+Use one named toolbar for a group of related commands. Use a separate label for each
+group, such as “Drawing tools” and “Panels”. The toolbar owns focus. Your application
+owns selection, tool activation and the actions behind each button.
+
+```js
+import { Toolbar, Button, Toggle } from 'palka/ui'
+
+const bar = new Toolbar({ label: 'Drawing tools' })
+const tools = ['Move', 'Pen', 'Brush']
+const buttons = tools.map((label, index) => new Toggle({
+  label,
+  controlled: true,
+  onChange() {
+    buttons.forEach((button, i) => { button.pressed = i === index })
+  }
+}))
+buttons.forEach(button => bar.add(button.element))
+buttons[0].pressed = true
+bar.separator()
+const reset = new Button({ label: 'Reset', onClick: () => buttons[0].element.click() })
+bar.add(reset.element)
+document.body.append(bar.element)
+```
+
+For server-rendered or framework-owned markup, attach after mount. The children stay
+where they are. React effects, Vue lifecycle hooks and Stimulus controllers can call
+the returned cleanup function when the host unmounts.
+
+```js
+function attachCommands(element) {
+  const toolbar = new Toolbar({ element, label: 'Actions', orientation: 'vertical' })
+  return () => toolbar.destroy()
+}
+```
+
+- Tab enters at the last focused command. Tab and Shift+Tab leave the group.
+- Left/Right move in a horizontal bar, respecting RTL. Up/Down move in a vertical bar.
+  Navigation wraps. Home and End reach the first and last available commands.
+- Enter and Space use native button activation. Moving focus leaves the active tool alone.
+- Buttons, links with href and checkboxes participate automatically. Mark a custom
+  focusable command with `data-palka-item` and implement its keyboard activation.
+  Use native `disabled` to skip unavailable commands. Keep text fields, sliders and
+  other controls that need the same arrows in a separate group.
+- The toolbar observes child changes and visibility attributes. Call `refresh()` after
+  changes driven by external CSS, or to reconcile new DOM synchronously.
+- Global editor shortcuts should respect `event.defaultPrevented` and leave navigation
+  inside the toolbar to the user. The host chooses where Escape returns focus.
+
+Call `bar.destroy()` to restore managed attributes and release listeners. Destroy
+independently owned controls separately. The optional `palka/ui.css` styles the group
+and separators. Applications supplying their own CSS should keep keyboard focus
+visibly distinct from the pressed state.

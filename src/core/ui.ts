@@ -6,6 +6,7 @@ export * from './color_input.js'
 export * from './placement.js'
 export * from './popover.js'
 export * from './menu.js'
+export * from './toolbar.js'
 
 interface Existing<E> {
   /** Attach without replacing children or moving the supplied element. */

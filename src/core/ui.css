@@ -189,3 +189,20 @@
   :where(.palka-menu-shortcut) { font-size: .875em }
   :where(.palka-menu-item[aria-haspopup]:dir(rtl) .palka-menu-shortcut) { transform: scaleX(-1) }
 }
+
+@layer palka {
+  :where([data-palka-toolbar]) {
+    display: flex;
+    align-items: center;
+    gap: var(--palka-gap, .375rem);
+  }
+  :where([data-palka-toolbar][aria-orientation=vertical]) { flex-direction: column; }
+  :where([data-palka-toolbar] > [role=separator]) {
+    align-self: stretch;
+    border-inline-start: 1px solid var(--palka-border, currentColor);
+  }
+  :where([data-palka-toolbar][aria-orientation=vertical] > [role=separator]) {
+    border-inline-start: none;
+    border-block-start: 1px solid var(--palka-border, currentColor);
+  }
+}
