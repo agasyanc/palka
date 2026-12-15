@@ -139,7 +139,12 @@ export class Tools<Context, T extends Tool<Context> = Tool<Context>> extends Wat
     this.disposed = true
     this.holds.length = 0
     this.entries.clear()
-    this.change(null)
-    this.last = null
+    try {
+      this.change(null)
+    } finally {
+      // A failing deactivate hook must not retain either tool in a closed registry.
+      this.current = null
+      this.last = null
+    }
   }
 }

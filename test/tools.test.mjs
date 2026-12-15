@@ -140,3 +140,33 @@ test('deactivation chooses how to finish pending work independently of cancel', 
   tools.activate('move')
   assert.deepEqual(calls, ['commit'])
 })
+
+test('disposal clears active and previous tools and invalidates holds even if deactivation fails', () => {
+  const { tools, log } = setup()
+  const failure = new Error('failed to deactivate')
+  let calls = 0
+  const remove = tools.register({
+    name: 'broken',
+    deactivate() {
+      calls++
+      tools.dispose()
+      throw failure
+    }
+  })
+  const hand = tools.temporary('hand')
+  const broken = tools.temporary('broken')
+  assert.equal(tools.previous.name, 'hand')
+  assert.throws(() => tools.dispose(), error => error === failure)
+  assert.equal(tools.active, null)
+  assert.equal(tools.previous, null)
+  assert.deepEqual(tools.items, [])
+  hand()
+  broken()
+  remove()
+  tools.dispose()
+  assert.equal(calls, 1)
+  assert.equal(tools.active, null)
+  assert.equal(tools.activate('move'), false)
+  assert.equal(tools.cancel(), false)
+  assert.deepEqual(log, ['+move', '-move', '+hand', '-hand'])
+})

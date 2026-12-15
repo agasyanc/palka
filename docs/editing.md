@@ -37,6 +37,11 @@ operation. Repeated calls should be safe. Cancellation preserves the active
 mode and any temporary holds. Switching tools calls `deactivate(context)`,
 which decides whether to commit or cancel pending work.
 
+Call `dispose()` when the editor closes. If the tool's `deactivate` throws,
+the error reaches the caller after the registry clears its tools, active
+and previous modes, and temporary holds. Repeated disposal and late releases
+have no effect. Each tool remains responsible for cleaning up its own resources.
+
 The constructor activates the first available tool in the supplied list.
 An empty collection stays idle until activation. Registration returns a
 release function for that registration only. The collection emits
