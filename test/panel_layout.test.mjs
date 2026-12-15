@@ -185,3 +185,25 @@ test('commit uses container coordinates, reset preserves stack and ignores redun
   layout.reset()
   assert.equal(events.length, 3)
 })
+
+test('resize updates defaults atomically without overwriting user placements', () => {
+  const layout = new PanelLayout(bounds)
+  const handle = layout.register('settings', centered)
+  layout.register('layers', layers)
+  const updates = []
+  layout.watch('change', event => updates.push(event))
+  const next = new Rectangle(0, 0, 800, 600)
+  const settings = { centerX: 40, top: 112, width: 320, height: '55%' }
+  assert.throws(() => layout.resize(next, { settings, layers: { left: 10 } }))
+  assert.equal(layout.get('settings').rect.top, 290)
+  layout.resize(next, { settings })
+  layout.resize(next, { settings })
+  assert.equal(updates.length, 1)
+  assert.equal(updates[0].persist, false)
+  assert.equal(layout.get('settings').rect.top, 112)
+  layout.setRect('settings', new Rectangle(10, 15, 320, 300))
+  layout.resize(bounds, { settings: { ...settings, top: 148 } })
+  assert.equal(layout.get('settings').rect.top, 15)
+  handle.reset()
+  assert.equal(layout.get('settings').rect.top, 148)
+})

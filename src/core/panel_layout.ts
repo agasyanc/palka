@@ -91,9 +91,23 @@ export class PanelLayout extends Watcher {
     }
   }
 
-  resize(bounds: ScreenArea) {
-    if (equalRect(bounds, this.bounds)) return
-    this.bounds = copyBounds(bounds)
+  /** Reflow responsive defaults and bounds together. User overrides always win. */
+  resize(bounds: ScreenArea, defaults?: Readonly<Record<string, PanelPlacement>>) {
+    if (equalRect(bounds, this.bounds) && !defaults) return
+    const next = copyBounds(bounds)
+    if (defaults) {
+      const updates = new Map<string, PanelPlacement>()
+      for (const id of Object.keys(defaults)) {
+        const def = this.definitions.get(id)
+        if (!def || equalPlacement(def.placement, defaults[id])) continue
+        const placement = { ...defaults[id] }
+        resolvePlacement({ ...def, placement, bounds: next })
+        updates.set(id, placement)
+      }
+      if (!updates.size && equalRect(next, this.bounds)) return
+      for (const [id, placement] of updates) this.definitions.get(id)!.placement = placement
+    }
+    this.bounds = next
     this.refresh('resize', false)
   }
 

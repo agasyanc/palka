@@ -72,6 +72,10 @@ layout.resize(bounds)
 console.log(layout.get('properties').rect.width) // 300
 ```
 
+- For responsive breakpoints or combined offsets, pass changed defaults to
+  `layout.resize(bounds, { settings: { centerX: 40, top: bounds.height * 0.12 + 40, width: 320, height: '55%' } })`.
+  This updates mounted definitions in one resize event. Explicit placements
+  stay in effect until reset. Unknown panel IDs are ignored.
 - A panel defaults to visible. Use stable IDs across locales. Duplicate active
   IDs throw. You can register before measuring and call `resize(bounds)` later.
 - `order` runs from back to front and includes hidden registered panels.
