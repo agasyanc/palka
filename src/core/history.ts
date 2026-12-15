@@ -53,19 +53,28 @@ export function snapshotsEqual(a: unknown, b: unknown): boolean {
 }
 
 export class Transaction {
-    private active = false
+    private phase: 'idle' | 'preview' | 'run' = 'idle'
     private before = new Map<Snapshotable<unknown>, unknown>()
 
     constructor(private readonly equal = snapshotsEqual) {}
 
     protected prepare(_targets: readonly Snapshotable<unknown>[]): void {}
 
+    private assertManual(): void {
+        if (this.phase === 'run') throw new Error('Transaction already active')
+    }
+
+    private capture(targets: readonly Snapshotable<unknown>[]): void {
+        this.prepare(targets)
+        this.before = new Map(targets.map(target => [target, target.captureSnapshot()]))
+    }
+
     begin(targets: readonly Snapshotable<unknown>[]): void {
+        this.assertManual()
         this.discard()
+        this.phase = 'preview'
         try {
-            this.active = true
-            this.prepare(targets)
-            this.before = new Map(targets.map(target => [target, target.captureSnapshot()]))
+            this.capture(targets)
         } catch (error) {
             this.discard()
             throw error
@@ -96,9 +105,10 @@ export class Transaction {
     /** Apply one synchronous edit. Pass null to compose the returned change yourself. */
     run<R>(history: Pick<History, 'record'> | null, targets: readonly Snapshotable<unknown>[],
            edit: () => R extends PromiseLike<unknown> ? never : R): Command | null {
-        if (this.active) throw new Error('Transaction already active')
-        this.begin(targets)
+        if (this.phase !== 'idle') throw new Error('Transaction already active')
+        this.phase = 'run'
         try {
+            this.capture(targets)
             let change: Command | null
             try {
                 const result = edit()
@@ -114,17 +124,21 @@ export class Transaction {
             if (change) history?.record(change)
             return change
         } finally {
+            // Let subclasses release resources only after the history handoff.
+            this.phase = 'idle'
             this.discard()
         }
     }
 
     commit(history: Pick<History, 'record'>): void {
+        this.assertManual()
         const change = this.changes()
         if (change) history.record(change)
         this.discard()
     }
 
     createChangeCommand(): Command | null {
+        this.assertManual()
         const change = this.changes()
         this.discard()
         return change
@@ -135,12 +149,14 @@ export class Transaction {
     }
 
     cancel(): void {
+        this.assertManual()
         this.restorePreview()
         this.discard()
     }
 
     discard(): void {
-        this.active = false
+        this.assertManual()
+        this.phase = 'idle'
         this.before.clear()
     }
 }

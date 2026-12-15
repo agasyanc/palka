@@ -316,6 +316,13 @@ as a programming error and Palka cannot cancel work scheduled after an await.
 For pointer gestures use `begin`, `commit` and `cancel`. Calling `run` on an
 active transaction throws and leaves that gesture intact.
 
+During `run`, the same transaction rejects `begin`, `run`, `commit`, `cancel`,
+`discard` and `createChangeCommand`. This includes snapshot and history callbacks.
+If the edit catches the error, it can continue using its original snapshots.
+If the error escapes the edit, the transaction rolls back. Outside `run`,
+calling `begin` again replaces the manual preview snapshots without undoing
+the previous changes. Call `cancel` first to restore the previous values.
+
 ### Combine already applied edits
 
 Pass `null` instead of a history to collect a change for a larger operation.

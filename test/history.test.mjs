@@ -192,3 +192,62 @@ test('combine preserves single command identity and custom macro behavior', () =
   history.redo()
   assert.equal(a.value, 2)
 })
+
+test('a caught begin inside run preserves the original undo snapshot', () => {
+  const tx = new Transaction(), history = new History(), a = counter()
+  a.value = 1
+  tx.run(history, [a], () => {
+    a.value = 2
+    assert.throws(() => tx.begin([a]), /already active/)
+    assert.equal(tx.initialSnapshot(a).values[0], 1)
+    a.value = 3
+  })
+  history.undo()
+  assert.equal(a.value, 1)
+  assert.equal(history.canUndo, false)
+  history.redo()
+  assert.equal(a.value, 3)
+})
+
+test('manual lifecycle calls during run cannot replace, publish or release its snapshots', () => {
+  const tx = new Transaction(), history = new History(), a = counter()
+  for (const nested of [
+    () => tx.begin([a]), () => tx.commit(history), () => tx.cancel(),
+    () => tx.discard(), () => tx.createChangeCommand()
+  ]) {
+    assert.throws(() => tx.run(null, [a], () => {
+      a.value = 2
+      nested()
+    }), /already active/)
+    assert.equal(a.value, 0)
+    assert.equal(tx.initialSnapshot(a), undefined)
+    assert.equal(history.canUndo, false)
+  }
+  tx.run(history, [a], () => a.value++)
+  assert.equal(a.value, 1)
+})
+
+test('run protects setup and history callbacks and remains reusable after failed setup', () => {
+  const tx = new Transaction(), history = new History(), a = counter()
+  const capture = a.captureSnapshot
+  a.captureSnapshot = () => { tx.begin([]); return { values: [0] } }
+  assert.throws(() => tx.run(history, [a], () => {}), /already active/)
+  a.captureSnapshot = capture
+  tx.run({ record(change) {
+    assert.throws(() => tx.begin([]), /already active/)
+    history.record(change)
+  } }, [a], () => a.value++)
+  history.undo()
+  assert.equal(a.value, 0)
+})
+
+test('a manual preview can still restart with different targets', () => {
+  const tx = new Transaction(), a = counter(), b = counter()
+  tx.begin([a])
+  a.value = 1
+  tx.begin([b])
+  b.value = 2
+  tx.cancel()
+  assert.equal(a.value, 1)
+  assert.equal(b.value, 0)
+})
