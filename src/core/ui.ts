@@ -116,3 +116,4 @@ export class Checkbox extends Control<HTMLInputElement> {
 export * from './panel.js'
 export * from './dialog.js'
 export * from './tabs.js'
+export * from './tooltip.js'

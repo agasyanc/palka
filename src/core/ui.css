@@ -221,3 +221,20 @@
   :where(.palka-dialog)::backdrop { background: rgb(0 0 0 / 35%); }
   :where(.palka-panel[hidden], .palka-tabpanel[hidden]) { display: none !important; }
 }
+
+@layer palka {
+  :where(.palka-tooltip) {
+    width: max-content;
+    max-inline-size: min(32ch, 90vw);
+    overflow-wrap: anywhere;
+    padding: .375rem .625rem;
+    border: 1px solid transparent;
+    border-radius: var(--palka-radius, .375rem);
+    background: var(--palka-tooltip-bg, CanvasText);
+    color: var(--palka-tooltip-text, Canvas);
+    font: .8125rem/1.4 system-ui, sans-serif;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
+    z-index: 1000;
+  }
+  :where(.palka-tooltip kbd) { font: inherit; margin-inline-start: .25em; font-weight: 600; }
+}

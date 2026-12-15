@@ -498,3 +498,52 @@ function unmount() {
 - **Lifecycle** belongs to the host. Call `destroy()` on unmount or Stimulus
   disconnect. Each shell removes its root and listeners. Dispose any child
   controls or framework mounts separately.
+
+## Tooltip
+
+Attach a short text hint to an existing focusable element. Give an icon button
+an accessible name even when hints are turned off. The hint supplies an
+additional description, and leaves other `aria-describedby` references intact.
+
+```js
+import { Tooltip } from 'palka/ui'
+
+const trigger = document.createElement('button')
+trigger.type = 'button'
+trigger.textContent = 'Pen'
+trigger.setAttribute('aria-keyshortcuts', 'P')
+document.body.append(trigger)
+
+const hint = new Tooltip({
+  trigger,
+  text: 'Draw a path',
+  shortcut: 'P',
+  placement: 'right',
+  delay: 500
+})
+
+function setReadOnly(readOnly) {
+  hint.update(readOnly ? 'Editing requires write access' : 'Draw a path',
+    readOnly ? undefined : 'P')
+}
+
+// When the host unmounts
+function unmount() {
+  hint.destroy()
+  trigger.remove()
+}
+```
+
+- Keyboard focus shows the hint immediately. Escape dismisses it without
+  moving focus, including inside a modal dialog. A second Escape can then
+  dismiss the dialog. Pointer users can move onto the hint to read it.
+- `delay` applies to the first hover in milliseconds. Moving directly to
+  another trigger replaces the visible hint immediately. Touch does not
+  simulate hover. Keep essential instructions available without hovering.
+- `shortcut` formats a key in the hint. Register the actual command in the
+  application, for example with [Shortcuts](keyboard.md).
+- `open()`, `close()` and `isOpen` support explicit control. `destroy()`
+  releases timers and listeners and restores the trigger's original title.
+- The optional stylesheet exposes `--palka-tooltip-bg` and
+  `--palka-tooltip-text`. For links, form fields or actions use a
+  [Popover](#popover) with appropriate focus handling.

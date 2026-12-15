@@ -806,3 +806,62 @@ test('Dialog handles native dismissal, focus, rapid reopen and locked dialogs', 
   await page.mouse.click(1, 1)
   assert.equal(await page.evaluate(() => count), 3)
 })
+
+test('Tooltip describes keyboard focus, preserves other descriptions and handles Escape inside Dialog', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const dialog = window.dialog = new ui.Dialog({ title: 'Tools' })
+    const trigger = window.trigger = document.querySelector('.host')
+    dialog.body.innerHTML = '<p id="help">Choose a tool</p>'
+    dialog.body.append(trigger)
+    trigger.title = 'Native hint'
+    trigger.setAttribute('aria-describedby', 'help')
+    window.tip = new ui.Tooltip({ trigger, text: 'Draw', shortcut: 'P' })
+    dialog.open()
+  })
+  await page.keyboard.press('Tab')
+  assert.deepEqual(await page.evaluate(() => [
+    tip.isOpen, trigger.title, trigger.getAttribute('aria-describedby') === 'help ' + tip.element.id,
+    tip.element.textContent, tip.element.closest('dialog') === dialog.element
+  ]), [true, '', true, 'Draw P', true])
+  await page.evaluate(() => tip.update('View only'))
+  assert.equal(await page.getByRole('tooltip').innerText(), 'View only')
+  assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations.map(v => v.id)), [])
+  await page.keyboard.press('Escape')
+  assert.deepEqual(await page.evaluate(() => [
+    tip.isOpen, trigger === document.activeElement, dialog.isOpen, trigger.getAttribute('aria-describedby')
+  ]), [false, true, true, 'help'])
+  await page.keyboard.press('Escape')
+  assert.equal(await page.evaluate(() => dialog.isOpen), false)
+  await page.evaluate(() => { tip.destroy(); tip.destroy() })
+  assert.equal(await page.evaluate(() => trigger.title), 'Native hint')
+})
+
+test('Tooltip hover delay, movement, nearby triggers, touch and teardown', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    const trigger = window.trigger = document.querySelector('.host')
+    const next = window.next = trigger.cloneNode(true)
+    trigger.after(next)
+    next.textContent = 'Other'
+    window.first = new ui.Tooltip({ trigger, text: 'One', delay: 150 })
+    window.second = new ui.Tooltip({ trigger: next, text: 'Two', delay: 60000 })
+    trigger.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }))
+  })
+  await page.waitForTimeout(200)
+  assert.equal(await page.evaluate(() => first.isOpen), false)
+  await page.getByText('Existing').hover()
+  assert.equal(await page.evaluate(() => first.isOpen), false)
+  await page.getByRole('tooltip').hover()
+  await page.waitForTimeout(200)
+  assert.equal(await page.evaluate(() => first.isOpen), true)
+  await page.getByText('Other').hover()
+  assert.deepEqual(await page.evaluate(() => [first.isOpen, second.isOpen, document.querySelectorAll('[role=tooltip]').length]), [false, true, 1])
+  await page.evaluate(() => next.remove())
+  await page.waitForFunction(() => !second.isOpen)
+  assert.equal(await page.evaluate(() => next.hasAttribute('aria-describedby')), false)
+  await page.getByText('Existing').hover()
+  await page.evaluate(() => first.destroy())
+  await page.waitForTimeout(200)
+  assert.equal(await page.evaluate(() => document.querySelector('[role=tooltip]')), null)
+})
