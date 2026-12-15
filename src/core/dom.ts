@@ -178,7 +178,7 @@ export { observeSurface, surfaceMetrics, type SurfaceMetrics } from './surface.j
 export type KeyboardFocus = 'surface' | 'field' | 'text' | 'control'
 
 /** Classify the original target first, including widgets inside open shadow roots. */
-export function keyboardFocus(event: KeyboardEvent, textInput?: HTMLElement): KeyboardFocus {
+export function keyboardFocus(event: Event, textInput?: HTMLElement): KeyboardFocus {
   const target = event.composedPath?.()[0] ?? event.target
   const element = target as HTMLElement | null
   const doc = element?.ownerDocument ?? textInput?.ownerDocument ?? globalThis.document

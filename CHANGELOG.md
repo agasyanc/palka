@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add [DomClipboard](docs/clipboard.md#browser-clipboard) for editor-scoped events and system clipboard transfers.
+
+- Add [Clipboard, ClipboardCodec and ClipboardData](docs/clipboard.md) in the standalone `palka/clipboard` module.
+
 - Add [Cursor, CursorTheme and DomCursor](docs/view.md#cursors). Import maps using `palka/input` now need `palka/events`.
 
 - Add [Scrollbars and scrollbarGeometry](docs/view.md#scrollbars) to `palka/camera` for renderer-independent navigation.

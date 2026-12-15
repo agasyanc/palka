@@ -107,6 +107,8 @@ Each name below is a public subpath under `palka/`.
 | Measurements, paths and snapping | [Data and geometry](docs/data.md) | `geometry`, `bezier`, `color`, `snapping`, `events` |
 | Picking, traversal, caching and drawing | [Scene and rendering](docs/scene.md) | `scene`, `registry`, `rendering`, `canvas`, `canvas-pipeline` |
 | Selection, gestures and undo | [Editing](docs/editing.md) | `selection`, `targets`, `gizmo`, `tools`, `interaction`, `transform`, `preview`, `history` |
+| Copying selections, choosing formats and lazy encoding | [Clipboard](docs/clipboard.md) | `clipboard` |
+| System clipboard, editor focus and native fields | [Browser clipboard](docs/clipboard.md#browser-clipboard) | `dom-clipboard`, `clipboard`, `dom`, `input`, `events` |
 | IME, mobile text edits and caret positioning | [Text input](docs/text-input.md) | `text-input` |
 | Keyboard shortcuts, text focus and held keys | [Keyboard](docs/keyboard.md) | `shortcuts`, `dom` |
 | Contextual property sections and scheduling | [Inspector](docs/inspector.md) | `inspector` |

@@ -11,6 +11,8 @@
       "palka/number": ["./src/core/number.ts"],
       "palka/rendering": ["./src/core/rendering.ts"],
       "palka/camera": ["./src/core/camera.ts"],
+      "palka/dom": ["./src/core/dom.ts"],
+      "palka/clipboard": ["./src/core/clipboard.ts"],
       "palka/input": ["./src/core/input.ts"],
       "palka/registry": ["./src/core/registry.ts"],
       "palka/events": ["./src/core/events.ts"],

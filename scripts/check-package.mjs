@@ -34,6 +34,24 @@ try {
 
   execFileSync(process.execPath, [join(root, 'examples/board.mjs')], { cwd: dir, stdio: 'inherit' })
   assert.deepEqual(readFileSync(join(root, 'dist/ui.css')), readFileSync('src/core/ui.css'))
+  // The standalone clipboard entry must be usable without TypeScript's DOM library.
+  writeFileSync(join(dir, 'clipboard.ts'), `
+    import { Clipboard, ClipboardCodec, ClipboardData, type ClipboardValue } from '${name}/clipboard'
+    class Label extends ClipboardCodec<string> {
+      readonly type = 'text/plain'
+      encode(value: string) { return value }
+      decode(raw: ClipboardValue) { return typeof raw === 'string' ? raw : null }
+    }
+    const clipboard = new Clipboard<string>()
+    clipboard.register(new Label())
+    const copy: ClipboardData = clipboard.copy('label')
+    const result = await clipboard.read(copy)
+    if (result.status !== 'ok' || result.value !== 'label') throw Error('Clipboard round trip failed')
+  `)
+  execFileSync(process.execPath, [resolve('node_modules/typescript/bin/tsc'), '--strict', '--lib', 'ES2022',
+    '--target', 'ES2022', '--module', 'NodeNext', 'clipboard.ts'], { cwd: dir, stdio: 'inherit' })
+  execFileSync(process.execPath, ['clipboard.js'], { cwd: dir, stdio: 'inherit' })
+
   const entries = Object.keys(pkg.exports).filter(key => key !== './ui.css').map(key => name + key.slice(1))
   const imports = entries.map((name, i) => `export * as entry${i} from '${name}'`).join('\n')
   writeFileSync(join(dir, 'consumer.ts'), imports)
