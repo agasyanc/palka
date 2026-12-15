@@ -547,3 +547,72 @@ function unmount() {
 - The optional stylesheet exposes `--palka-tooltip-bg` and
   `--palka-tooltip-text`. For links, form fields or actions use a
   [Popover](#popover) with appropriate focus handling.
+
+## Toast and ToastRegion
+
+Use a standalone `Toast` for one message in a known container. Mount inside the
+active modal when an action there fails. A modal makes the rest of the page
+inert. Text is plain text, so no HTML interpolation is needed.
+
+```js
+import { Dialog, Toast } from 'palka/ui'
+
+const review = new Dialog({ title: 'Review drafts' })
+review.open()
+const failure = new Toast({
+  message: 'Your draft is still on this device.',
+  type: 'error',
+  duration: 0,
+  actions: [{ label: 'Close review', onClick: () => review.close() }]
+})
+failure.mount(review.body)
+review.element.addEventListener('close', () => failure.destroy(), { once: true })
+```
+
+For multiple messages, connect one region to a [Notifications store](notifications.md).
+Mount the region in a connected parent before publishing. The same store works with
+a custom renderer. The optional stylesheet positions the region.
+
+```js
+import { Notifications } from 'palka/notifications'
+import { ToastRegion } from 'palka/ui'
+
+const notices = new Notifications()
+const region = new ToastRegion({
+  notifications: notices,
+  label: 'Document notifications',
+  closeLabel: 'Dismiss message',
+  placement: 'bottom-right',
+  limit: 3
+})
+region.mount(document.body)
+
+const id = notices.info('Exporting…', { duration: 0 })
+notices.success('Export complete', {
+  id, duration: 0, actions: [{ label: 'View exports', href: '/exports' }]
+})
+
+// Release listeners and timers when the host unmounts.
+function unmount() {
+  region.destroy()
+}
+```
+
+- **Queue.** Placement accepts `top-left`, `top-right`, `bottom-left` and
+  `bottom-right`. The optional positive `limit` displays the oldest entries
+  first. Queued entries keep their full duration. Use the unlimited default
+  when several persistent actions must all be reachable.
+- **Timing.** The default is 6000 ms. Zero keeps a message visible. Hover,
+  keyboard focus inside the toast and a hidden document pause the clock.
+  Updating the message restarts its duration. Unrelated notices keep their
+  remaining time.
+- **Accessibility.** The message uses `status` for ordinary updates and
+  `alert` for errors. Reserve errors for urgent failures. Native action
+  buttons, links and the close button are outside the live text. New messages
+  leave focus alone. Supply translated labels to match the editor.
+- **Actions.** Choose a callback or a trusted HTTP, HTTPS or mail link.
+  An action can keep the message open during a retry. Dismiss its ID after
+  success. A standalone toast exposes `update(patch)` and `close()`.
+- **Cleanup.** Closing a standalone toast calls its optional `onClose` once.
+  Destroying a toast or a region releases its resources without acknowledging
+  messages or changing document state. Clear the store separately if needed.

@@ -10,8 +10,9 @@ async function fieldsPage(t) {
   const page = await browser.newPage()
   const color = (await readFile('dist/color.js')).toString('base64')
   const number = (await readFile('dist/number.js')).toString('base64')
+  const events = (await readFile('dist/events.js')).toString('base64')
   await page.setContent(`<!doctype html><html lang="en"><title>Control tests</title>
-    <script type="importmap">{"imports":{"palka/color":"data:text/javascript;base64,${color}","palka/number":"data:text/javascript;base64,${number}"}}</script>
+    <script type="importmap">{"imports":{"palka/events":"data:text/javascript;base64,${events}","palka/color":"data:text/javascript;base64,${color}","palka/number":"data:text/javascript;base64,${number}"}}</script>
     <main><h1>Editor</h1><form><button type="button" class="host">Existing</button></form></main></html>`)
   await page.addStyleTag({ path: 'dist/ui.css' })
   await page.addScriptTag({ content: axe.source })
@@ -864,4 +865,111 @@ test('Tooltip hover delay, movement, nearby triggers, touch and teardown', async
   await page.evaluate(() => first.destroy())
   await page.waitForTimeout(200)
   assert.equal(await page.evaluate(() => document.querySelector('[role=tooltip]')), null)
+})
+
+async function toastPage(t) {
+  const page = await fieldsPage(t)
+  await page.evaluate(async code => {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+    const { Notifications } = await import(url)
+    URL.revokeObjectURL(url)
+    window.notices = new Notifications()
+    window.host = document.querySelector('.host')
+    host.focus()
+  }, await readFile('dist/notifications.js', 'utf8'))
+  return page
+}
+
+test('ToastRegion announces only messages and keeps keyboard actions and focus usable', async t => {
+  const page = await toastPage(t)
+  await page.evaluate(() => {
+    window.region = new ui.ToastRegion({ notifications: notices })
+    region.mount()
+    window.calls = 0
+    notices.warning('Draft waiting', { id: 'draft', duration: 0, actions: [
+      { label: 'Recover', onClick: () => { calls++ } },
+      { label: 'Backup', href: 'https://example.org/backup' }
+    ] })
+    notices.error('Save failed', { duration: 0 })
+  })
+  assert.equal(await page.evaluate(() => document.activeElement === host), true)
+  assert.equal(await page.getByRole('status').textContent(), 'Draft waiting')
+  assert.equal(await page.getByRole('alert').textContent(), 'Save failed')
+  assert.equal(await page.getByRole('link', { name: 'Backup' }).getAttribute('href'), 'https://example.org/backup')
+  assert.deepEqual(await page.evaluate(async () => (await axe.run()).violations.map(v => v.id)), [])
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(() => calls), 1)
+  await page.evaluate(() => {
+    window.old = document.activeElement
+    notices.update('draft', { message: 'New draft' })
+  })
+  assert.equal(await page.evaluate(() => old === document.activeElement), true)
+  await page.evaluate(() => { notices.update('draft', { actions: [] }); old.click() })
+  assert.equal(await page.evaluate(() => calls), 1)
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Dismiss notification')
+  await page.keyboard.press('Space')
+  assert.deepEqual(await page.evaluate(() => [notices.items.length, document.activeElement === host]), [1, true])
+})
+
+test('ToastRegion counts visible time, combines hover, focus and visibility, and queues fairly', async t => {
+  const page = await toastPage(t)
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
+  await page.evaluate(() => {
+    window.region = new ui.ToastRegion({ notifications: notices, limit: 1 })
+    notices.info('First', { id: 'first', duration: 1000 })
+    notices.info('Queued', { id: 'second', duration: 100 })
+    window.hidden = value => {
+      Object.defineProperty(document, 'hidden', { value, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  })
+  await page.clock.runFor(2000)
+  await page.evaluate(() => region.mount())
+  await page.clock.runFor(700)
+  await page.evaluate(() => {
+    window.first = region.element.firstElementChild
+    first.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }))
+    first.querySelector('button').focus()
+    first.dispatchEvent(new PointerEvent('pointerleave'))
+  })
+  await page.clock.runFor(2000)
+  await page.evaluate(() => { hidden(true); host.focus() })
+  await page.clock.runFor(2000)
+  await page.evaluate(() => hidden(false))
+  await page.clock.runFor(299)
+  assert.equal(await page.evaluate(() => first.isConnected && notices.items.length === 2), true)
+  await page.clock.runFor(1)
+  assert.equal(await page.getByRole('status').textContent(), 'Queued')
+  await page.clock.runFor(50)
+  await page.evaluate(() => notices.update('second', { message: 'New version', duration: 300 }))
+  await page.clock.runFor(299)
+  assert.equal(await page.getByRole('status').textContent(), 'New version')
+  await page.clock.runFor(1)
+  assert.equal(await page.evaluate(() => notices.items.length), 0)
+})
+
+test('Toast supports persistent messages, safe text and links, modal hosts and teardown', async t => {
+  const page = await toastPage(t)
+  await page.evaluate(() => {
+    window.dialog = new ui.Dialog({ title: 'Review' })
+    dialog.open()
+    window.toastCloseCount = 0
+    window.toast = new ui.Toast({ message: '<b>Review</b>', duration: 0, actions: [
+      { label: 'Unsafe', href: 'javascript:alert(1)' }
+    ], onClose: () => { toastCloseCount++ } })
+    toast.mount(dialog.body)
+    window.region = new ui.ToastRegion({ notifications: notices })
+    region.mount()
+    notices.info('Short', { duration: 25 })
+    region.destroy()
+    notices.info('Another')
+  })
+  await page.waitForTimeout(100)
+  assert.equal(await page.getByRole('status').textContent(), '<b>Review</b>')
+  assert.equal(await page.locator('.palka-toast a, .palka-toast b').count(), 0)
+  assert.deepEqual(await page.evaluate(() => [notices.items.length, region.element.childElementCount]), [2, 0])
+  await page.evaluate(() => { toast.closeButton.click(); toast.close() })
+  assert.equal(await page.evaluate(() => toastCloseCount), 1)
 })

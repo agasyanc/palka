@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Add Toast and ToastRegion to `palka/ui` with keyboard actions and pausable timers.
+
+- Add [Notifications](docs/notifications.md) with stable IDs, immutable snapshots
+  and change subscriptions. Import maps need `palka/notifications` and `palka/events`.
+
 - Add resolvePlacement and PanelLayout with responsive bounds, stacking and
   versioned snapshots. Browser import maps for palka/layout now also need
   palka/events and palka/geometry.

@@ -238,3 +238,49 @@
   }
   :where(.palka-tooltip kbd) { font: inherit; margin-inline-start: .25em; font-weight: 600; }
 }
+
+@layer palka {
+  :where(.palka-toast-region) {
+    position: fixed;
+    inset: auto 1rem 1rem auto;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    width: min(24rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    pointer-events: none;
+  }
+  :where(.palka-toast-region[data-placement^=top]) { top: 1rem; bottom: auto; }
+  :where(.palka-toast-region[data-placement$=left]) { left: 1rem; right: auto; }
+  :where(.palka-toast) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .375rem .75rem;
+    align-items: start;
+    flex: none;
+    pointer-events: auto;
+    padding: .875rem;
+    border-radius: var(--palka-radius, .5rem);
+    border: 1px solid var(--palka-border, currentColor);
+    color: var(--palka-text, CanvasText);
+    background: var(--palka-surface, Canvas);
+    font: .875rem/1.45 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+  :where(.palka-toast-actions) { display: flex; flex-wrap: wrap; gap: .5rem; grid-column: 1; }
+  :where(.palka-toast-actions:empty) { display: none; }
+  :where(.palka-toast-actions > *) { text-decoration: underline; text-align: start; }
+  :where(.palka-toast-close) { grid-row: 1; grid-column: 2; font-size: 1.125rem; }
+  :where(.palka-toast button, .palka-toast a) {
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    min-width: 24px;
+    min-height: 24px;
+    cursor: pointer;
+  }
+  :where(.palka-toast :focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
+}
