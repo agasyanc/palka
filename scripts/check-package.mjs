@@ -36,6 +36,16 @@ try {
   assert.deepEqual(readFileSync(join(root, 'dist/ui.css')), readFileSync('src/core/ui.css'))
   // The standalone clipboard entry must be usable without TypeScript's DOM library.
   writeFileSync(join(dir, 'clipboard.ts'), `
+    import { Properties, ValueType } from '${name}/properties'
+    const pictures = new Properties<{ opacity: number }>()
+    const number = new ValueType<number>('number')
+    const opacity = pictures.define('opacity', number, picture => picture.opacity)
+    const value: number = opacity.get({ opacity: 0 })
+    if (value !== 0) throw Error('Invalid opacity')
+    // @ts-expect-error a numeric property cannot return a string
+    pictures.define('bad', number, () => 'oops')
+    // @ts-expect-error an unrelated target cannot be read
+    if (false) opacity.get({ visible: true })
     import { Actions, type Action } from '${name}/actions'
     const actions = new Actions()
     const toggle: Action = { id: 'grid', label: 'Grid', run() {} }

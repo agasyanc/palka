@@ -38,7 +38,7 @@ npm install palka@npm:@agasyanc/palka
 ```
 
 For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.3.0/palka-1.3.0.tgz).
-It uses the short name too. This checkout builds 34 ES modules and an optional stylesheet for both distributions.
+It uses the short name too. This checkout builds 35 ES modules and an optional stylesheet for both distributions.
 
 Upgrading an import map from 1.1? Add `palka/events` when using `palka/input`
 or `palka/dom`. See the [module dependencies](docs/integrations.md#browser-dependencies).
@@ -118,6 +118,7 @@ Each name below is a public subpath under `palka/`.
 | Editor sessions and extensions | [Session](docs/session.md) | `session` |
 | [Shared editor actions](docs/keyboard.md#shared-editor-actions) | [Keyboard](docs/keyboard.md) | `actions` |
 | Keyboard shortcuts, text focus and held keys | [Keyboard](docs/keyboard.md) | `shortcuts`, `dom` |
+| Typed, shared property descriptions | [Properties](docs/properties.md) | `properties` |
 | Contextual property sections and scheduling | [Inspector](docs/inspector.md) | `inspector` |
 | Messages, recovery actions and connection status | [Notifications](docs/notifications.md) | `notifications`, `events` |
 | Panels, dialogs, tabs and accessible controls | [UI components](docs/ui.md#panels-dialogs-and-tabs) | `ui`, `ui.css` |
