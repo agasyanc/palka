@@ -199,3 +199,40 @@ target invalidates only the affected axes. Pass temporary reference points as
 the fourth argument to `snapDelta`, e.g. `{ x: mirrorX, y: mirrorY }`. These
 apply to one query without changing the registered targets or their indexes.
 Create a new resolver when the fixed geometry changes.
+
+## Moving and resizing rectangles
+
+Use `moveRect` for a floating inspector or a minimap window. Use `resizeRect`
+for crop boxes, timelines and resizable panels. Both return a new Rectangle.
+Pass the original rectangle and total displacement since pointer down on
+every update, including when a modifier changes.
+
+```js
+import { Rectangle, moveRect, resizeRect } from 'palka/geometry'
+
+const bounds = new Rectangle(0, 0, 1000, 800)
+const rect = new Rectangle(100, 100, 400, 200)
+const delta = { x: 40, y: 0 }
+
+const moved = moveRect({ rect, bounds, delta })
+const preview = resizeRect({
+  rect, bounds, delta, handle: 'bottom-right',
+  minWidth: 260, minHeight: 80, centered: true, uniform: true
+})
+// preview.to_xywh is [60, 80, 480, 240]
+```
+
+- Use one coordinate system throughout. For HTML panels use logical CSS pixels.
+  For scene objects use world units. Omit bounds to allow unrestricted travel.
+- Handles are top, right, bottom, left and the four combinations such as
+  top-left. The opposite edge or corner stays fixed. Set centered to grow
+  equally on both sides. A proportional side drag centers the other axis.
+- Uniform mode follows the larger relative change, preferring horizontal
+  on a tie. A rectangle with a zero dimension has no aspect ratio and
+  resizes freely. Sizes stop at zero without flipping. Use scaleFromDrag
+  directly for signed transformations of artwork.
+- Bounds and maxWidth or maxHeight take precedence over a conflicting minimum.
+  Movement keeps the original size and aligns oversized axes to the start.
+- Optional snapping belongs before the rectangle calculation. For movement,
+  pass the delta returned by SnapResolver.snapDelta. Display guides only
+  for matches that remain aligned after clamping.

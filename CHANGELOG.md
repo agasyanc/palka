@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add moveRect and resizeRect for bounded movement and eight resize handles in palka/geometry.
+
 - Add the DOM-free palka/layout entry with PanelRegistry and availableArea.
 
 - Add Menu, MenuButton and ContextMenu with nested commands and keyboard navigation.
