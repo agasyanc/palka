@@ -110,6 +110,7 @@ Each name below is a public subpath under `palka/`.
 | IME, mobile text edits and caret positioning | [Text input](docs/text-input.md) | `text-input` |
 | Keyboard shortcuts, text focus and held keys | [Keyboard](docs/keyboard.md) | `shortcuts`, `dom` |
 | Contextual property sections and scheduling | [Inspector](docs/inspector.md) | `inspector` |
+| Panels, dialogs, tabs and accessible controls | [UI components](docs/ui.md#panels-dialogs-and-tabs) | `ui`, `ui.css` |
 | Responsive panel layout, saved workspaces and usable canvas bounds | [Workspace layout](docs/layout.md) | `layout` |
 | Cameras, pointers, resize and frames | [View and input](docs/view.md) | `camera`, `viewport`, `input`, `dom`, `frame` |
 

@@ -112,3 +112,7 @@ export class Checkbox extends Control<HTMLInputElement> {
   get indeterminate() { return this.element.indeterminate }
   set indeterminate(value: boolean) { this.element.indeterminate = value }
 }
+
+export * from './panel.js'
+export * from './dialog.js'
+export * from './tabs.js'

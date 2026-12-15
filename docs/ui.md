@@ -432,3 +432,69 @@ Call `bar.destroy()` to restore managed attributes and release listeners. Destro
 independently owned controls separately. The optional `palka/ui.css` styles the group
 and separators. Applications supplying their own CSS should keep keyboard focus
 visibly distinct from the pressed state.
+
+## Panels, dialogs and tabs
+
+The three controls work independently. This example mounts a non-modal inspector,
+keeps an editable field alive across tab switches and opens a native modal from
+the second tab. The [import map](view.md#import-map) lets a browser resolve
+`palka/ui`. Use the optional `ui.css` theme or style the elements yourself.
+
+```js
+import { Button, Panel, Tabs, Dialog } from 'palka/ui'
+
+const trigger = new Button({ label: 'Inspector' })
+const inspector = new Panel({ title: 'Inspector', trigger: trigger.element })
+const tabs = new Tabs({ label: 'Inspector sections' })
+const fill = tabs.add({ id: 'fill', label: 'Fill' })
+const stroke = tabs.add({ id: 'stroke', label: 'Stroke' })
+const color = document.createElement('input')
+color.type = 'color'
+color.setAttribute('aria-label', 'Fill color')
+fill.panel.append(color)
+
+const help = new Dialog({ title: 'Stroke width' })
+help.body.textContent = 'Widths use document units, independent of zoom.'
+const explain = new Button({ label: 'About widths', onClick: () => help.open() })
+stroke.panel.append(explain.element)
+inspector.body.append(tabs.element)
+document.body.append(trigger.element, inspector.element)
+
+function unmount() {
+  help.destroy()
+  explain.destroy()
+  tabs.destroy()
+  inspector.destroy()
+  trigger.destroy()
+  trigger.element.remove()
+}
+```
+
+### Ownership and focus
+
+- **Panel** links an optional trigger with `aria-controls` and `aria-expanded`.
+  Hiding the panel returns focus to the trigger only if focus was inside.
+  Set `visible: false` to start collapsed. To use [PanelLayout](layout.md),
+  pass `onRequestVisible: visible => setPanelVisibility(visible)` and assign
+  `inspector.visible = state.visible` when projecting layout state. The setter
+  never requests a second change. The host chooses bounds and drag handles.
+- **Dialog** uses `showModal()` for focus containment and native focus return.
+  Set `autofocus` on the intended initial field before opening. Use
+  `backdropClose: false` to ignore outside presses. With `closable: false`,
+  provide a completion action that calls `close()`. Escape and outside presses
+  are disabled by default in that mode. Use `closeLabel` to localize the close
+  button on either a dialog or a panel. A dialog mounted by `open(parent)`
+  detaches on close. A dialog already in the document stays mounted.
+- **Tabs** selects the first enabled entry and calls `onChange(id)` on selection
+  changes, including initial selection. Supply an existing content element with
+  `add({ id, label, panel })` or populate the returned `panel`. Logical IDs are
+  local to the list. Keep any supplied DOM IDs unique across the document.
+  Use `select(id)` to switch and `remove(id)` to discard a page. Removing the
+  last enabled entry reports `null`.
+- **Keyboard** uses Left and Right for horizontal lists (including RTL), Up and
+  Down for `orientation: 'vertical'`, and Home and End for the first and last
+  enabled tabs. With `activation: 'manual'`, arrows move focus and Space or
+  Enter selects. Tab leaves the list for the visible page.
+- **Lifecycle** belongs to the host. Call `destroy()` on unmount or Stimulus
+  disconnect. Each shell removes its root and listeners. Dispose any child
+  controls or framework mounts separately.
