@@ -30,6 +30,29 @@ The page displays 5. For a full editor, copy the [layers import map](../examples
 and adjust the URLs. Include transitive imports such as `palka/events`.
 Serve the files over HTTP. Browsers must receive JavaScript modules with a JavaScript MIME type.
 
+### Browser dependencies
+
+Browser import maps need an entry for each module the browser loads. The table
+lists all additional runtime imports, including indirect imports. Prefix each
+name with `palka/` and map it to the matching file in `dist/`. Modules omitted
+from the table run on their own. Bundlers resolve these imports automatically.
+
+| Module | Also map |
+| --- | --- |
+| `input`, `history`, `notifications`, `selection`, `tools` | `events` |
+| `dom` | `input`, `events` |
+| `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |
+| `bezier`, `gizmo`, `preview` | `geometry` |
+| `camera`, `layout` | `events`, `geometry` |
+| `viewport` | `camera`, `events`, `geometry` |
+| `scene` | `registry`, `events`, `geometry` |
+| `rendering` | `registry` |
+| `canvas-pipeline` | `rendering`, `registry` |
+| `ui` | `color`, `number` |
+
+For default control styles, serve `dist/ui.css` as a stylesheet. You can also
+use your own CSS. See [styling controls](ui.md#optional-styling).
+
 ## Vite
 
 In a Vite app, copy `examples/layers/{card.js,editor.js,editor.css}` into

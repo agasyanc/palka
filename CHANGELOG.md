@@ -1,43 +1,17 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
-- Add [DomClipboard](docs/clipboard.md#browser-clipboard) for editor-scoped events and system clipboard transfers.
+- Compose Canvas, HTML and SVG with [render layers](docs/scene.md). Use an ordered spatial index for repeated geometry queries.
+- Add [native UI controls](docs/ui.md), optional CSS, cancellable edits, numeric expressions and channel-aware color changes.
+- Build toolbars, menus, tooltips, panels, dialogs and tabs with keyboard and focus handling.
+- Manage [workspace layout](docs/layout.md), panel registration, stacking, resizing and versioned snapshots.
+- Schedule [inspector sections](docs/inspector.md) and present [notifications](docs/notifications.md) with optional toast controls.
+- Route [shortcuts](docs/keyboard.md), [text input and composition](docs/text-input.md) and [clipboard events](docs/clipboard.md) per editor. Register lazy multi-format codecs independently of the DOM.
+- Add [scrollbars](docs/view.md#scrollbars) and [cursor themes](docs/view.md#cursors) with optional DOM integration.
 
-- Add [Clipboard, ClipboardCodec and ClipboardData](docs/clipboard.md) in the standalone `palka/clipboard` module.
-
-- Add [Cursor, CursorTheme and DomCursor](docs/view.md#cursors). Import maps using `palka/input` now need `palka/events`.
-
-- Add [Scrollbars and scrollbarGeometry](docs/view.md#scrollbars) to `palka/camera` for renderer-independent navigation.
-
-- Add Toast and ToastRegion to `palka/ui` with keyboard actions and pausable timers.
-
-- Add [Notifications](docs/notifications.md) with stable IDs, immutable snapshots
-  and change subscriptions. Import maps need `palka/notifications` and `palka/events`.
-
-- Add resolvePlacement and PanelLayout with responsive bounds, stacking and
-  versioned snapshots. Browser import maps for palka/layout now also need
-  palka/events and palka/geometry.
-
-- Add moveRect and resizeRect for bounded movement and eight resize handles in palka/geometry.
-
-- Add the DOM-free palka/layout entry with PanelRegistry and availableArea.
-
-- Add Menu, MenuButton and ContextMenu with nested commands and keyboard navigation.
-
-- Add Popover and placePopover to palka/ui for element and coordinate anchors.
-
-- Add native Select with grouped options, stable focus and silent model updates.
-
-- Add native Slider and ColorInput with cancellable previews. Browser import maps
-  using `palka/ui` now need both `palka/color` and `palka/number`.
-- Add ColorChange, parseColorChange and applyColorChange for independent RGB and opacity edits.
-
-- Add Field, Input and NumberInput with keyboard input, pointer scrubbing and cancellable drafts.
-
-- Add DOM-free number expressions and edit sessions in `palka/number`.
-- Compose render layers and query stable geometry with a spatial index.
-- Add native Button, Toggle and Checkbox in `palka/ui`, with optional `palka/ui.css`.
+**Import maps.** Add `palka/events` if you load `palka/input` or `palka/dom`.
+See [browser dependencies](docs/integrations.md#browser-dependencies) for the new modules.
 
 ## 1.1.0
 

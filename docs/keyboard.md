@@ -6,7 +6,7 @@ DOM adapter routes keyboard events and leaves text insertion to the input.
 ## A canvas and a text input
 
 Install `@agasyanc/palka`. With an import map, use `palka/shortcuts` and
-`palka/dom` mapped to the matching files under dist. Map `palka/input` too.
+`palka/dom` mapped to the matching files under dist. Also map `palka/input` and `palka/events`.
 
 ```js
 import { Shortcuts } from '@agasyanc/palka/shortcuts'

@@ -2,9 +2,8 @@
 
 Use `PanelLayout` to own panel state or [PanelRegistry](#route-panel-commands)
 to route commands to components that already manage their own state. Both
-work without a DOM. Use one instance per editor. The following examples
-use the development build. For a scoped npm install replace the `palka/`
-prefix with `@agasyanc/palka/` once the build is released.
+work without a DOM. Use one instance per editor. For a scoped npm install replace
+the `palka/` prefix with `@agasyanc/palka/`.
 
 For browser import maps include all three modules.
 

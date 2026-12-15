@@ -4,7 +4,7 @@ Use one `Notifications` instance per editor, or share one across documents for
 application-wide messages. It runs in Node, workers and browsers. The host
 chooses how and when to display messages.
 
-The development build exposes `palka/notifications`. For a browser import map
+Palka exports `palka/notifications`. For a browser import map
 include both `palka/notifications` and `palka/events`, pointing to the matching
 `dist/notifications.js` and `dist/events.js`. For a scoped package build use
 `@agasyanc/palka/notifications`.

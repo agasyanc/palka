@@ -37,8 +37,11 @@ unchanged in an npm app, install with an alias instead:
 npm install palka@npm:@agasyanc/palka
 ```
 
-For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.1.0/palka-1.1.0.tgz).
-It uses the short name too. Both distributions expose the same 23 modules.
+For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.2.0/palka-1.2.0.tgz).
+It uses the short name too. Both distributions expose the same 32 ES modules and an optional stylesheet.
+
+Upgrading an import map from 1.1? Add `palka/events` when using `palka/input`
+or `palka/dom`. See the [module dependencies](docs/integrations.md#browser-dependencies).
 
 ## Run locally
 
@@ -60,6 +63,8 @@ outline lives on a separate transparent canvas. Try zooming while the note is op
 
 | Goal | Start here | What to check |
 | --- | --- | --- |
+| [Try a popover](https://agasyanc.github.io/palka/#popover) | [Source](examples/popover.js) · [Guide](docs/ui.md#popover) | Open near an edge, then dismiss with Escape. |
+| [Try command menus](https://agasyanc.github.io/palka/#menus) | [Source](examples/menus.js) · [Guide](docs/ui.md#command-menus) | Navigate a submenu with the arrow keys. |
 | [Try history](https://agasyanc.github.io/palka/#history) | [Slider](examples/history.js) · [Node script](examples/history.mjs) | One drag creates a single undo step. |
 | [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI, an SVG connector and HTML input share one camera. |
 | [Try two local boards](https://agasyanc.github.io/palka/#board) | [Two replicas](examples/board.mjs) · [Design limits](docs/extensions.md#shared-documents) | Undo a local move while preserving the other person's move. |

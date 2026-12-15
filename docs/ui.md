@@ -1,8 +1,7 @@
 # Native editor controls
 
 The optional `palka/ui` module works independently of the scene, tools and camera.
-These additions are on the development branch after 1.1.0. Use a build from this branch
-until the next release. For the scoped npm package replace `palka/` with `@agasyanc/palka/`.
+For the scoped npm package replace `palka/` with `@agasyanc/palka/`.
 
 ## Create and mount
 
