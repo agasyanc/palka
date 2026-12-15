@@ -973,3 +973,33 @@ test('Toast supports persistent messages, safe text and links, modal hosts and t
   await page.evaluate(() => { toast.closeButton.click(); toast.close() })
   assert.equal(await page.evaluate(() => toastCloseCount), 1)
 })
+
+test('DomCursor binds SVG locally, respects forced colors and restores inline styles', async t => {
+  const browser = await chromium.launch({ channel: 'chrome' })
+  t.after(() => browser.close())
+  const page = await browser.newPage()
+  const imports = {}
+  for (const name of ['events', 'input', 'dom']) {
+    imports['palka/' + name] = 'data:text/javascript;base64,' + (await readFile('dist/' + name + '.js')).toString('base64')
+  }
+  await page.setContent(`<script type="importmap">${JSON.stringify({ imports })}</script>
+    <svg style="cursor: help !important"></svg>`)
+  const css = () => page.evaluate(() => document.querySelector('svg').style.cursor)
+  await page.evaluate(async () => {
+    const { Cursor, CursorTheme } = await import('palka/input')
+    const { DomCursor } = await import('palka/dom')
+    const theme = new CursorTheme()
+    window.cursor = new Cursor('rotate')
+    window.binding = new DomCursor(document.querySelector('svg'), cursor, { theme })
+    theme.register('rotate', { url: 'a.png', variants: [{ url: 'b.png', density: 2 }],
+      hotspot: { x: 2, y: 3 }, fallback: 'crosshair' })
+  })
+  assert.match(await css(), /image-set.* 2 3, crosshair/)
+  await page.emulateMedia({ forcedColors: 'active' })
+  await page.waitForFunction(() => document.querySelector('svg').style.cursor === 'default')
+  await page.evaluate(() => cursor.set('grab'))
+  assert.equal(await css(), 'grab')
+  await page.evaluate(() => { binding.dispose(); binding.dispose(); cursor.set('copy') })
+  assert.equal(await css(), 'help')
+  assert.equal(await page.evaluate(() => document.querySelector('svg').style.getPropertyPriority('cursor')), 'important')
+})

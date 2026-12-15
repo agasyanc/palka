@@ -7,6 +7,7 @@
 - [Scrollbars](#scrollbars)
 - [Auto-pan during a drag](#auto-pan-during-a-drag)
 - [Input](#input)
+- [Cursors](#cursors)
 - [Browser input](#browser-input)
 - [Frame scheduling](#frame-scheduling)
 - [Import map](#import-map)
@@ -267,6 +268,45 @@ A move is `ignored` without a matching press, or `pending` until the distance
 exceeds the threshold (default 0). Check `owns(id)` before changing UI state.
 Use `cancel(id)` for a device cancellation and `cancel()` for focus loss.
 The adapter owns capture and decides whether to commit or revert edits.
+
+## Cursors
+
+Use one `Cursor` per independent surface. Both `Cursor` and `CursorTheme` work
+without a browser. For import maps, include `palka/events` with `palka/input`.
+Attach `DomCursor` to an HTML or SVG element, including a WebGL canvas.
+
+```js
+import { Cursor, CursorTheme } from 'palka/input'
+import { DomCursor } from 'palka/dom'
+
+const cursor = new Cursor('crosshair')
+const theme = new CursorTheme()
+theme.register('rotate', {
+  url: '/rotate.png',
+  variants: [{ url: '/rotate@2x.png', density: 2 }],
+  hotspot: { x: 3, y: 3 },
+  fallback: 'crosshair'
+})
+const binding = new DomCursor(canvas, cursor, { theme })
+cursor.set('rotate')
+const release = cursor.temporary('grabbing', { priority: 10 })
+cursor.set('text')
+release() // Shows text. Also release on cancellation.
+binding.dispose() // Restore the original inline style on unmount.
+```
+
+The highest priority wins, with the newest override breaking ties. The default
+priority is zero. Release functions are independent and safe to call twice.
+`clear()` removes all overrides. For a custom renderer, read `cursor.current`
+and subscribe with `cursor.watch('change', name => draw(name))`. The returned
+function unsubscribes. Repeating the same visible value emits no event.
+
+Omit the theme for native CSS names. Registration accepts a native name,
+an image or a lazy function producing either. It returns an unregister function.
+Call `theme.invalidate()` when switching palettes to regenerate cached artwork.
+For static previews, use `DomCursor.css(theme.resolve(name))`.
+Hotspots are logical pixels, independent of camera zoom. Forced colors bypass
+the theme. Unknown CSS names fall back to the default pointer.
 
 ## Browser input
 

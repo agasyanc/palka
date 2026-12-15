@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [Cursor, CursorTheme and DomCursor](docs/view.md#cursors). Import maps using `palka/input` now need `palka/events`.
+
 - Add [Scrollbars and scrollbarGeometry](docs/view.md#scrollbars) to `palka/camera` for renderer-independent navigation.
 
 - Add Toast and ToastRegion to `palka/ui` with keyboard actions and pausable timers.

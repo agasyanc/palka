@@ -252,3 +252,5 @@ export class DomKeyboard {
     this.options.cancel?.()
   }
 }
+
+export { DomCursor } from './dom_cursor.js'

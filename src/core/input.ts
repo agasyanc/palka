@@ -58,3 +58,4 @@ export interface InputEvent<Target = unknown> {
 }
 
 export { PointerTracker, type PointerSample, type PointerMove } from './pointer_tracker.js'
+export { Cursor, CursorTheme, type CursorImage } from './cursor.js'
