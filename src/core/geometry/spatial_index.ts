@@ -4,6 +4,10 @@ type Entry<T> = { bounds: Rectangle } & (
   { item: T } | { left: Entry<T>; right: Entry<T> }
 )
 
+function overlaps(a: Readonly<Rectangle>, b: Readonly<Rectangle>): boolean {
+  return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top
+}
+
 /** Snapshot of ordered bounds, for repeated queries on stable geometry. */
 export class SpatialIndex<T> {
   private readonly root?: Entry<T>
@@ -26,9 +30,19 @@ export class SpatialIndex<T> {
   /** Include touching edges, points and axis-aligned lines. */
   query(area: Rectangle): T[] {
     const matches: T[] = []
-    this.visit(box => box.left <= area.right && box.right >= area.left &&
-      box.top <= area.bottom && box.bottom >= area.top, item => matches.push(item))
+    this.visit(box => overlaps(box, area), item => matches.push(item))
     return matches
+  }
+
+  /** Test candidates in reverse input order. Only null continues the search. */
+  findLast<Result>(area: Rectangle, test: (item: T) => Result | null): Result | null {
+    function walk(entry: Entry<T>): Result | null {
+      if (!overlaps(entry.bounds, area)) return null
+      if ('item' in entry) return test(entry.item)
+      const result = walk(entry.right)
+      return result === null ? walk(entry.left) : result
+    }
+    return this.root ? walk(this.root) : null
   }
 
   /** Returning false for a box skips every item inside it. */
