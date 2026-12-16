@@ -225,3 +225,5 @@ export class Path implements EditablePath {
     if (this.closed) sink.closePath()
   }
 }
+
+export { PenTool, type PenTarget, type PenModifiers } from './pen_tool.js'
