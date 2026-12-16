@@ -148,3 +148,5 @@ export class Tools<Context, T extends Tool<Context> = Tool<Context>> extends Wat
     }
   }
 }
+
+export { ShapeTool, type ShapeInput, type ShapeToolOptions } from './shape_tool.js'

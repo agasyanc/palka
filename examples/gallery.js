@@ -1,5 +1,6 @@
 import { mountEditor } from './layers/editor.js'
 import { mountBoard } from './shared.js'
+import { mountShapes } from './shapes.js'
 import { mountHistory } from './history.js'
 import { mountMenus } from './menus.js'
 import { mountPopover } from './popover.js'
@@ -16,6 +17,10 @@ const examples = {
   layers: {
     mount: mountEditor, source: 'layers/editor.js', guide: 'first-editor.md',
     intro: 'Move a card and open its note. Two canvases, an SVG connector and a native HTML field follow the same camera.'
+  },
+  shapes: {
+    mount: mountShapes, source: 'shapes.js', guide: 'editing.md#shape-tool',
+    intro: 'Drag to draw. Hold Shift for equal sides or Alt to draw from the center. Escape cancels. Switch storage and try the slider.'
   },
   history: {
     mount: mountHistory, source: 'history.js', guide: 'editing.md#history',

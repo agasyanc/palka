@@ -13,7 +13,7 @@
 
 ## Tools
 
-`palka/tools` depends on `palka/events`. A `Tool<Context>` has a unique name,
+`palka/tools` depends on `palka/events` and `palka/geometry`. A `Tool<Context>` has a unique name,
 optional availability and synchronous activate/deactivate hooks. Editors own
 the context, input dispatch, shortcuts, rendering and tool instances.
 
@@ -50,6 +50,48 @@ the new and previous tools, either of which may be null. Removing the active
 tool restores a held predecessor or falls back to the first available tool.
 Temporary releases are idempotent and can unwind out of order. An explicit
 choice supersedes pending releases, including a click on the held tool itself.
+
+### Shape tool
+
+[Try Shapes in the gallery](https://agasyanc.github.io/palka/#shapes) · [SVG example](../examples/shapes.js)
+
+`ShapeTool<T>` turns a press and a drag into a normalized world rectangle.
+Its factory receives these bounds and returns a preview. Keep the factory
+pure. A renderer can display that value on Canvas, SVG or WebGL.
+
+```js
+import { ShapeTool } from 'palka/tools'
+import { Circle } from 'palka/geometry'
+
+const box = new ShapeTool('rectangle', bounds => bounds)
+const ellipse = new ShapeTool('ellipse', r =>
+  new Circle(r.center.x, r.center.y, r.width / 2, r.height / 2))
+const outline = new ShapeTool('polygon', r => ({
+  closed: true, vertices: [r.a, r.b, r.c, r.d]
+}))
+
+ellipse.pointerdown({ screenX: 20, screenY: 10, worldX: 10, worldY: 5 })
+ellipse.pointerdrag({ screenX: 80, screenY: 50, worldX: 40, worldY: 25 })
+ellipse.setConstraints(true, true) // equal sides, from center
+const preview = ellipse.preview
+const parametric = ellipse.pointerup() // the same Circle, now owned by the caller
+```
+
+- Map Shift and Alt to `setConstraints(equal, centered)` on press and on
+  modifier changes. Each change uses the original endpoints. Equal sides
+  use the larger distance and a positive direction for a zero component.
+- The default click creates a centered 100-unit shape. Configure
+  `{ clickSize: 24, threshold: 3 }` as the third argument. The default drag
+  threshold is four logical screen pixels, independent of zoom and DPI.
+- Snap world coordinates in the host. Keep screen coordinates unchanged.
+  While `dragging`, [auto-pan](view.md#auto-pan-during-a-drag) can replay
+  `pointerdrag` at the same pixel with a new world position.
+- On release, consume the displayed preview once. Send a final
+  `pointerdrag` first if the release supplies a new endpoint. Store the
+  parameters for later editing or convert them into a local editable path
+  in one history command. Convert expensive outlines only on release.
+- Call `cancel()` on Escape or pointer cancellation. A late `pointerup()`
+  returns `null`. Switching tools via `Tools` also clears the constraints.
 
 ## Selection
 

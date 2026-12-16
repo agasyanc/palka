@@ -65,6 +65,7 @@ outline lives on a separate transparent canvas. Try zooming while the note is op
 | --- | --- | --- |
 | [Try a popover](https://agasyanc.github.io/palka/#popover) | [Source](examples/popover.js) · [Guide](docs/ui.md#popover) | Open near an edge, then dismiss with Escape. |
 | [Try command menus](https://agasyanc.github.io/palka/#menus) | [Source](examples/menus.js) · [Guide](docs/ui.md#command-menus) | Navigate a submenu with the arrow keys. |
+| [Try shapes](https://agasyanc.github.io/palka/#shapes) | [Source](examples/shapes.js) · [Guide](docs/editing.md#shape-tool) | Draw a rectangle or ellipse and compare width editing with moving an anchor. |
 | [Try history](https://agasyanc.github.io/palka/#history) | [Slider](examples/history.js) · [Node script](examples/history.mjs) | One drag creates a single undo step. |
 | [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI, an SVG connector and HTML input share one camera. |
 | [Try two local boards](https://agasyanc.github.io/palka/#board) | [Two replicas](examples/board.mjs) · [Design limits](docs/extensions.md#shared-documents) | Undo a local move while preserving the other person's move. |
