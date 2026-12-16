@@ -4,6 +4,7 @@
 
 - [Tools](#tools)
 - [Selection](#selection)
+- [Click selection](#click-selection)
 - [Marquee selection](#marquee-selection)
 - [Operation targets](#operation-targets)
 - [Interactions](#interactions)
@@ -147,6 +148,54 @@ class VectorSelection extends Selection {
 indexes needed by change listeners. After removing scene nodes, call
 `cleanOrphanedItems(root)` with a root that implements `contains(item)`.
 In TypeScript use `Selection<MyShape>` to specify the application's item type.
+
+## Click selection
+
+Use `SelectionPress` from `palka/selection` alongside a drag interaction.
+A press changes membership. The interaction owns the threshold, geometry
+and history. Capture its `dragging` flag **before** committing, after applying
+the final pointer sample. A drag that returns to the start is still a drag.
+
+```js
+import { SelectionPress } from 'palka/selection'
+
+function pressVertex(selection, target, shift, drag) {
+  const press = new SelectionPress({
+    selection, target, mode: shift ? 'toggle' : 'replace', preserveGroup: true
+  })
+  press.begin() // collect translation targets after this call
+  drag.begin()
+  return {
+    move(input) { drag.update(input) },
+    release(input) {
+      drag.update(input)
+      const dragged = drag.dragging
+      drag.commit()
+      press.finish({ dragged })
+    },
+    cancel() {
+      drag.cancel()
+      press.cancel()
+    }
+  }
+}
+```
+
+| Mode | On press | On release without a drag |
+| --- | --- | --- |
+| `replace` (default) | Select only the target. With `preserveGroup`, keep an already selected group. | Narrow the preserved group to the target. |
+| `add` | Include the target. | Keep the result. |
+| `toggle` | Include a new target or keep an existing one for dragging. | Remove a previously selected target. |
+| `subtract` | Keep the selection. | Remove the target if selected. |
+
+Choose the mode once on press. Modifier changes during movement can then
+control snapping independently. Cancel the drag first, then cancel the press
+to restore any membership changed on press. A deferred click needs no copy
+of the group. Use a Palka `Selection` or adapt `items`, `isSelected(item)`,
+`select(itemOrItems, additive?)` and `deselect(item)`. The adapter owns
+identity and expansion, so one segment can represent two selected endpoints.
+Use stable IDs if a preview can replace document objects. For empty space
+use [MarqueeInteraction](#marquee-selection).
 
 ## Marquee selection
 

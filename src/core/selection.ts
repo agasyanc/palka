@@ -100,3 +100,4 @@ export class Selection<N extends object = SceneNode> extends Watcher {
 }
 
 export { MarqueeInteraction, type MarqueeInput, type MarqueeOptions, type SelectionMode } from './marquee.js'
+export { SelectionPress, type SelectionPressOptions } from './selection_press.js'
