@@ -1,3 +1,4 @@
+import { HitGroup, type HitTest } from 'palka/hit'
 import { Line, Point, type Rectangle } from 'palka/geometry'
 
 /** Point and tolerance use the same coordinates as the controls. */
@@ -7,31 +8,19 @@ export interface GizmoQuery {
   zoom: number
 }
 
-export interface Gizmo<Query, Hit> {
-  hitTest(query: Query): Hit | null
-}
+export interface Gizmo<Query, Hit> extends HitTest<Query, Hit> {}
 
 type Entry<Query, Hit> = Gizmo<Query, Hit> | {
   gizmo: Gizmo<Query, Hit>
   enabled: (query: Query) => boolean
 }
 
-/** Caller order defines priority. Gates affect picking only, never drawing. */
-export class GizmoGroup<Query, Hit> implements Gizmo<Query, Hit> {
-  constructor(private readonly entries: readonly Entry<Query, Hit>[]) {}
-
-  hitTest(query: Query): Hit | null {
-    for (const entry of this.entries) {
-      let gizmo: Gizmo<Query, Hit>
-      if ('hitTest' in entry) gizmo = entry
-      else {
-        if (!entry.enabled(query)) continue
-        gizmo = entry.gizmo
-      }
-      const hit = gizmo.hitTest(query)
-      if (hit !== null) return hit
-    }
-    return null
+/** Compatibility with the original gated gizmo entries. */
+export class GizmoGroup<Query, Hit> extends HitGroup<Query, Hit> {
+  constructor(entries: readonly Entry<Query, Hit>[]) {
+    super(entries.map(entry => 'hitTest' in entry ? entry : {
+      source: entry.gizmo, enabled: entry.enabled
+    }))
   }
 }
 

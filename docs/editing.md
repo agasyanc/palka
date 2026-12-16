@@ -461,6 +461,55 @@ Groups can contain other groups. Entries are checked in order until the
 first non-null hit. Predicates run on each query that reaches their entry.
 The caller owns the controls and chooses their drawing order independently.
 
+### Picking across controls and content
+
+`palka/hit` has no runtime dependencies. A `HitTest<Query, Hit>` implements
+`hitTest(query)` and returns a hit or `null`. The first hit wins, including
+an ID of zero. Nest groups to give an overlay priority over document content.
+Use `{ source, enabled }` to skip a source. Existing `GizmoGroup` callers can
+keep using `{ gizmo, enabled }`. Browser import maps for `palka/gizmo` need
+both `palka/hit` and `palka/geometry`.
+
+```ts
+import { HitGroup } from 'palka/hit'
+
+type Curve = { kind: 'curve', id: string, t: number, locked: boolean }
+type Hit = Curve | { kind: 'lock', id: string }
+type Query = { shift: boolean, geometry(): Curve | null }
+
+const picking = new HitGroup<Query, Hit>([
+  {
+    enabled: q => !q.shift,
+    source: { hitTest(q) {
+      const curve = q.geometry()
+      return curve?.locked ? { kind: 'lock', id: curve.id } : null
+    } }
+  },
+  { hitTest: q => q.geometry() }
+])
+
+function pick(shift: boolean, search: () => Curve | null) {
+  let cached: Curve | null | undefined
+  return picking.hitTest({
+    shift,
+    geometry() {
+      if (cached === undefined) cached = search()
+      return cached
+    }
+  })
+}
+```
+
+Build the group once per view and create the query once per event. The
+group passes the same query to every source it reaches. The example caches
+both a hit and a miss. Share a search only for identical coordinates,
+tolerance, modifiers and editing context. Start a fresh query after any
+change to geometry or transforms, including camera motion during AutoPan.
+Keep tests observational. The tool can capture `t` when a press starts a drag.
+
+Use group order for priority between layers. Within a layer choose the
+nearest handle, frontmost shape or nearest ray intersection as appropriate.
+
 ## History
 
 `palka/history` imports `palka/events`. Map both names in browsers.

@@ -28,6 +28,7 @@
     "dist/interaction.js",
     "dist/transform.js",
     "dist/snapping.js",
+    "dist/hit.js",
     "dist/gizmo.js",
     "dist/layout.js",
     "dist/viewport.js",
@@ -185,6 +186,10 @@
       "types": "./dist/types/tools.d.ts",
       "import": "./dist/tools.js"
     },
+    "./hit": {
+      "types": "./dist/types/hit.d.ts",
+      "import": "./dist/hit.js"
+    },
     "./gizmo": {
       "types": "./dist/types/gizmo.d.ts",
       "import": "./dist/gizmo.js"
@@ -212,7 +217,7 @@
     "./ui.css": "./dist/ui.css"
   },
   "scripts": {
-    "build": "tsc && esbuild number=src/core/number.ts ui=src/core/ui.ts events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts preview=src/core/preview.ts selection=src/core/selection.ts targets=src/core/targets.ts interaction=src/core/interaction.ts transform=src/core/transform.ts layout=src/core/layout.ts viewport=src/core/viewport.ts canvas=src/core/canvas.ts rendering=src/core/rendering.ts canvas-pipeline=src/core/canvas-pipeline.ts text-input=src/core/text-input.ts session=src/core/session.ts actions=src/core/actions.ts shortcuts=src/core/shortcuts.ts keyframes=src/core/keyframes.ts animation=src/core/animation.ts properties=src/core/properties.ts inspector=src/core/inspector.ts clipboard=src/core/clipboard.ts notifications=src/core/notifications.ts frame=src/core/frame.ts dom-clipboard=src/core/dom-clipboard.ts dom=src/core/dom.ts input=src/core/input.ts camera=src/core/camera.ts path=src/core/path.ts tools=src/core/tools.ts gizmo=src/core/gizmo.ts snapping=src/core/snapping.ts registry=src/core/registry.ts --external:palka/animation --external:palka/properties --external:palka/color --external:palka/number --external:palka/camera --external:palka/rendering --external:palka/dom --external:palka/clipboard --external:palka/input --external:palka/events --external:palka/registry --external:palka/bezier --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist && node -e \"require('node:fs').copyFileSync('src/core/ui.css','dist/ui.css')\"",
+    "build": "tsc && esbuild number=src/core/number.ts ui=src/core/ui.ts events=src/core/events.ts geometry=src/core/geometry/index.ts history=src/core/history.ts color=src/core/color.ts bezier=src/core/bezier.ts scene=src/core/scene.ts preview=src/core/preview.ts selection=src/core/selection.ts targets=src/core/targets.ts interaction=src/core/interaction.ts transform=src/core/transform.ts layout=src/core/layout.ts viewport=src/core/viewport.ts canvas=src/core/canvas.ts rendering=src/core/rendering.ts canvas-pipeline=src/core/canvas-pipeline.ts text-input=src/core/text-input.ts session=src/core/session.ts actions=src/core/actions.ts shortcuts=src/core/shortcuts.ts keyframes=src/core/keyframes.ts animation=src/core/animation.ts properties=src/core/properties.ts inspector=src/core/inspector.ts clipboard=src/core/clipboard.ts notifications=src/core/notifications.ts frame=src/core/frame.ts dom-clipboard=src/core/dom-clipboard.ts dom=src/core/dom.ts input=src/core/input.ts camera=src/core/camera.ts path=src/core/path.ts tools=src/core/tools.ts hit=src/core/hit.ts gizmo=src/core/gizmo.ts snapping=src/core/snapping.ts registry=src/core/registry.ts --external:palka/animation --external:palka/properties --external:palka/color --external:palka/number --external:palka/camera --external:palka/rendering --external:palka/dom --external:palka/clipboard --external:palka/input --external:palka/events --external:palka/registry --external:palka/bezier --external:palka/hit --external:palka/geometry --bundle --format=esm --platform=neutral --target=es2019 --outdir=dist && node -e \"require('node:fs').copyFileSync('src/core/ui.css','dist/ui.css')\"",
     "test": "npm run build && node --test test/*.test.mjs",
     "check:package": "node scripts/check-package.mjs",
     "pack:npm": "npm run build && node scripts/pack-npm.mjs",

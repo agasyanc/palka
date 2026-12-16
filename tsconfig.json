@@ -16,6 +16,7 @@
       "palka/dom": ["./src/core/dom.ts"],
       "palka/clipboard": ["./src/core/clipboard.ts"],
       "palka/input": ["./src/core/input.ts"],
+      "palka/hit": ["./src/core/hit.ts"],
       "palka/registry": ["./src/core/registry.ts"],
       "palka/events": ["./src/core/events.ts"],
       "palka/bezier": ["./src/core/bezier.ts"],

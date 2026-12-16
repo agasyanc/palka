@@ -45,7 +45,8 @@ from the table run on their own. Bundlers resolve these imports automatically.
 | `tools` | `events`, `geometry` |
 | `dom` | `input`, `events` |
 | `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |
-| `bezier`, `gizmo`, `preview` | `geometry` |
+| `bezier`, `preview` | `geometry` |
+| `gizmo` | `geometry`, `hit` |
 | `camera`, `layout` | `events`, `geometry` |
 | `viewport` | `camera`, `events`, `geometry` |
 | `scene` | `registry`, `events`, `geometry` |
