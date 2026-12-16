@@ -1,5 +1,5 @@
-import { Point, type PathSink, type PathSource } from 'palka/geometry'
-import { splitCubic, type HandleMode } from 'palka/bezier'
+import { Point, snapDirection, type PathSink, type PathSource } from 'palka/geometry'
+import { moveHandle, splitCubic, type HandleMode } from 'palka/bezier'
 
 export interface PathVertex {
   readonly id: string
@@ -9,6 +9,41 @@ export interface PathVertex {
   readonly mode: HandleMode
 }
 
+type VertexGeometry = Omit<PathVertex, 'id'>
+type Controls = Omit<VertexGeometry, 'position'>
+
+/** Translate from an initial local snapshot. Handles are offsets, not positions. */
+export function translateVertex(vertex: VertexGeometry, delta: Point,
+  options?: { keepHandlesFixed?: boolean }): VertexGeometry {
+  const { position, incoming, outgoing, mode } = vertex
+  const fixed = options?.keepHandlesFixed
+  return {
+    position: position.add(delta),
+    incoming: fixed && incoming ? incoming.subtract(delta) : incoming,
+    outgoing: fixed && outgoing ? outgoing.subtract(delta) : outgoing,
+    mode: fixed ? 'free' : mode
+  }
+}
+
+/** Move an existing control by a local displacement. Never create its missing partner. */
+export function translateHandle(vertex: Controls, side: 'incoming' | 'outgoing', delta: Point,
+  options?: { mode?: HandleMode, angleStep?: number }): Controls {
+  const current = vertex[side]
+  if (!current) throw new RangeError('Missing handle')
+  const mode = options?.mode ?? vertex.mode
+  const offset = current.add(delta)
+  const target = options?.angleStep ? snapDirection(offset, options.angleStep) : offset
+  const moved = moveHandle({
+    incoming: vertex.incoming ?? Point.zero(),
+    outgoing: vertex.outgoing ?? Point.zero()
+  }, side, target, mode)
+  return {
+    incoming: vertex.incoming && moved.incoming,
+    outgoing: vertex.outgoing && moved.outgoing,
+    mode
+  }
+}
+
 export interface PathReader extends PathSource {
   readonly size: number
   readonly closed: boolean
@@ -16,7 +51,7 @@ export interface PathReader extends PathSource {
   indexOf(id: string): number
 }
 
-type Fields = Partial<Omit<PathVertex, 'id'>>
+type Fields = Partial<VertexGeometry>
 type Insert = { kind: 'insert', after: string | null, vertex: PathVertex }
 type Update = { kind: 'update', id: string, fields: Fields }
 export type PathChange = Insert | Update | { kind: 'remove', id: string } | { kind: 'close', closed: boolean }
