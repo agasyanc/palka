@@ -105,3 +105,19 @@ test('one-sided curves keep a collapsed control distinct from a missing line han
   assert.deepEqual(path.vertex(2).incoming,p(0,0))
   assert.equal(draw(path).filter(c=>c[0]==='C').length,2)
 })
+
+test('mixed edits resolve IDs in the current order without rebuilding the map', () => {
+  const path = new Path()
+  const a = path.add(p(1,1)), b = path.add(p(2,2)), c = path.add(p(3,3))
+  path.apply([
+    {kind:'insert', after:null, vertex:{...a,id:'first'}},
+    {kind:'remove', id:b.id},
+    {kind:'insert', after:'first', vertex:b},
+    {kind:'update', id:b.id, fields:{position:p(5,6)}},
+    {kind:'update', id:c.id, fields:{mode:'aligned'}}
+  ])
+  assert.deepEqual(rows(path).map(v => v.id), ['first',b.id,a.id,c.id])
+  assert.deepEqual(rows(path).map(v => path.indexOf(v.id)),[0,1,2,3])
+  assert.deepEqual(path.vertex(1).position,p(5,6))
+  assert.equal(path.vertex(3).mode,'aligned')
+})

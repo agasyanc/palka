@@ -79,11 +79,12 @@ export interface PathOptions {
   createId?: () => string
 }
 
+type Row = { index: number, value: PathVertex }
+
 /** Single contour. The caller owns history, rendering and document identity. */
 export class Path implements EditablePath {
-  private rows: PathVertex[]
-  private offsets?: Map<string, number>
-  private ids = new Set<string>()
+  private readonly rows: Row[]
+  private readonly byId = new Map<string, Row>()
   private readonly createId: () => string
   private sequence = 0
   private loop: boolean
@@ -93,14 +94,15 @@ export class Path implements EditablePath {
   constructor(options: PathOptions = {}) {
     this.createId = options.createId ?? (() => {
       let id: string
-      do { id = 'v' + ++this.sequence } while (this.ids.has(id))
+      do { id = 'v' + ++this.sequence } while (this.byId.has(id))
       return id
     })
     this.loop = options.closed ?? false
-    this.rows = (options.vertices ?? []).map(v => {
-      if (this.ids.has(v.id)) throw new Error('Duplicate vertex ID')
-      this.ids.add(v.id)
-      return vertex(v)
+    this.rows = (options.vertices ?? []).map((v, index) => {
+      if (this.byId.has(v.id)) throw new Error('Duplicate vertex ID')
+      const row = { index, value: vertex(v) }
+      this.byId.set(v.id, row)
+      return row
     })
   }
 
@@ -112,23 +114,21 @@ export class Path implements EditablePath {
   vertex(index: number): PathVertex {
     const v = this.rows[index]
     if (!Number.isInteger(index) || !v) throw new RangeError('Missing vertex')
-    return v
+    return v.value
   }
 
-  indexOf(id: string): number {
-    if (!this.offsets) {
-      this.offsets = new Map()
-      this.rows.forEach((v, i) => this.offsets!.set(v.id, i))
-    }
-    return this.offsets.get(id) ?? -1
+  indexOf(id: string): number { return this.byId.get(id)?.index ?? -1 }
+
+  private reindex(start: number): void {
+    for (let i = start; i < this.size; i++) this.rows[i].index = i
   }
 
   add(position: Point): PathVertex {
     const v = vertex({ id: this.createId(), position, incoming: null, outgoing: null, mode: 'free' })
-    if (this.ids.has(v.id)) throw new Error('Duplicate vertex ID')
-    this.ids.add(v.id)
-    this.offsets?.set(v.id, this.size)
-    this.rows.push(v)
+    if (this.byId.has(v.id)) throw new Error('Duplicate vertex ID')
+    const row = { index: this.size, value: v }
+    this.byId.set(v.id, row)
+    this.rows.push(row)
     this.geometry++
     this.topology++
     return v
@@ -150,7 +150,7 @@ export class Path implements EditablePath {
     const staged = new Map<string, PathVertex | null>()
     const edits: (() => void)[] = []
     const get = (id: string) => {
-      const row = staged.has(id) ? staged.get(id) : this.rows[this.indexOf(id)]
+      const row = staged.has(id) ? staged.get(id) : this.byId.get(id)?.value
       if (!row) throw new Error('Unknown vertex: ' + id)
       return row
     }
@@ -163,15 +163,17 @@ export class Path implements EditablePath {
           break
         case 'insert': {
           const v = vertex(change.vertex)
-          if (staged.has(v.id) ? staged.get(v.id) : this.ids.has(v.id)) throw new Error('Duplicate vertex ID')
+          if (staged.has(v.id) ? staged.get(v.id) : this.byId.has(v.id)) throw new Error('Duplicate vertex ID')
           const after = change.after
           if (after !== null) get(after)
           staged.set(v.id, v)
           reordered = true
           edits.push(() => {
-            const i = after === null ? -1 : this.rows.findIndex(row => row.id === after)
-            this.rows.splice(i + 1, 0, v)
-            this.ids.add(v.id)
+            const i = after === null ? -1 : this.indexOf(after)
+            const row = { index: i + 1, value: v }
+            this.rows.splice(i + 1, 0, row)
+            this.byId.set(v.id, row)
+            this.reindex(i + 2)
           })
           break
         }
@@ -181,8 +183,10 @@ export class Path implements EditablePath {
           staged.set(id, null)
           reordered = true
           edits.push(() => {
-            this.rows.splice(this.rows.findIndex(v => v.id === id), 1)
-            this.ids.delete(id)
+            const index = this.indexOf(id)
+            this.rows.splice(index, 1)
+            this.byId.delete(id)
+            this.reindex(index)
           })
           break
         }
@@ -191,8 +195,7 @@ export class Path implements EditablePath {
           const next = vertex({ ...old, ...change.fields, id })
           topology ||= !!old.incoming !== !!next.incoming || !!old.outgoing !== !!next.outgoing
           staged.set(id, next)
-          const i = reordered ? -1 : this.indexOf(id)
-          edits.push(() => { this.rows[i < 0 ? this.rows.findIndex(v => v.id === id) : i] = next })
+          edits.push(() => { this.byId.get(id)!.value = next })
           break
         }
         default: throw new Error('Unknown path change')
@@ -200,7 +203,6 @@ export class Path implements EditablePath {
     }
     if (!edits.length && closed === this.loop) return
     for (const edit of edits) edit()
-    if (reordered) this.offsets = undefined
     if (topology || reordered || closed !== this.loop) this.topology++
     this.loop = closed
     this.geometry++
@@ -208,10 +210,10 @@ export class Path implements EditablePath {
 
   writeTo(sink: PathSink): void {
     if (!this.size) return
-    const first = this.rows[0].position
+    const first = this.rows[0].value.position
     sink.moveTo(first.x, first.y)
     for (let i = 1; i < this.size + Number(this.closed && this.size > 1); i++) {
-      const a = this.rows[i-1], b = this.rows[i % this.size]
+      const a = this.rows[i-1].value, b = this.rows[i % this.size].value
       if (!a.outgoing && !b.incoming) {
         if (i < this.size) sink.lineTo(b.position.x, b.position.y)
       } else {

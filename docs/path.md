@@ -40,8 +40,9 @@ edge. A contour with fewer than two vertices has no splittable edge.
 - A batch can update fields, insert after an ID (null means first), remove
   a vertex or set closure. It validates changes in order before publishing
   writes. One batch advances geometryVersion at most once. Changes to order,
-  closure or handle presence also advance topologyVersion. ID lookup builds
-  a lazy index. Structural edits in a dense array may move many vertices.
+  closure or handle presence also advance topologyVersion. ID lookup uses
+  a persistent map. Insertions and removals renumber the shifted suffix
+  of the array. Use the constructor to load a large initial contour.
 - `splitEdge(a, b, t, id)` only requires the positions, IDs and facing handles.
   It returns one insertion for a line or an update, insertion and update
   for a cubic. The parameter must be inside (0, 1). Validate adjacency
