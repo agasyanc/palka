@@ -38,7 +38,7 @@ npm install palka@npm:@agasyanc/palka
 ```
 
 For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.3.0/palka-1.3.0.tgz).
-It uses the short name too. This checkout builds 37 ES modules and an optional stylesheet for both distributions.
+It uses the short name too. This checkout builds 38 ES modules and an optional stylesheet for both distributions.
 
 Upgrading an import map from 1.1? Add `palka/events` when using `palka/input`
 or `palka/dom`. See the [module dependencies](docs/integrations.md#browser-dependencies).
@@ -110,6 +110,7 @@ Each name below is a public subpath under `palka/`.
 
 | You need | Read | Modules |
 | --- | --- | --- |
+| Editable contours | [Path and atomic edits](docs/path.md) | `path` |
 | Measurements, paths and snapping | [Data and geometry](docs/data.md) | `geometry`, `bezier`, `color`, `snapping`, `events` |
 | Picking, traversal, caching and drawing | [Scene and rendering](docs/scene.md) | `scene`, `registry`, `rendering`, `canvas`, `canvas-pipeline` |
 | Selection, gestures and undo | [Editing](docs/editing.md) | `selection`, `targets`, `gizmo`, `tools`, `interaction`, `transform`, `preview`, `history` |

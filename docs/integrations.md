@@ -41,6 +41,7 @@ from the table run on their own. Bundlers resolve these imports automatically.
 | --- | --- |
 | `keyframes` | `animation`, `properties`, `events` |
 | `actions`, `input`, `history`, `notifications`, `selection` | `events` |
+| `path` | `bezier`, `geometry` |
 | `tools` | `events`, `geometry` |
 | `dom` | `input`, `events` |
 | `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |

@@ -1,0 +1,225 @@
+import { Point, type PathSink, type PathSource } from 'palka/geometry'
+import { splitCubic, type HandleMode } from 'palka/bezier'
+
+export interface PathVertex {
+  readonly id: string
+  readonly position: Point
+  readonly incoming: Point | null
+  readonly outgoing: Point | null
+  readonly mode: HandleMode
+}
+
+export interface PathReader extends PathSource {
+  readonly size: number
+  readonly closed: boolean
+  vertex(index: number): PathVertex
+  indexOf(id: string): number
+}
+
+type Fields = Partial<Omit<PathVertex, 'id'>>
+type Insert = { kind: 'insert', after: string | null, vertex: PathVertex }
+type Update = { kind: 'update', id: string, fields: Fields }
+export type PathChange = Insert | Update | { kind: 'remove', id: string } | { kind: 'close', closed: boolean }
+
+export interface EditablePath extends PathReader {
+  apply(changes: readonly PathChange[]): void
+}
+
+function checkId(id: string): void {
+  if (typeof id !== 'string' || !id.trim()) throw new Error('Empty vertex ID')
+}
+
+function copy(p: Point): Point {
+  if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) throw new RangeError('Invalid vertex coordinates')
+  return Object.freeze(new Point(p.x, p.y))
+}
+
+function vertex(v: PathVertex): PathVertex {
+  checkId(v.id)
+  if (v.mode !== 'free' && v.mode !== 'aligned' && v.mode !== 'mirrored') throw new Error('Invalid handle mode')
+  return Object.freeze({ id: v.id, position: copy(v.position), mode: v.mode,
+    incoming: v.incoming === null ? null : copy(v.incoming),
+    outgoing: v.outgoing === null ? null : copy(v.outgoing) })
+}
+
+type Split = readonly [Insert] | readonly [
+  Update & { fields: { outgoing: Point } }, Insert, Update & { fields: { incoming: Point } }
+]
+
+/** Plan an exact local split using only the two endpoints. Offsets are anchor-relative. */
+export function splitEdge(a: Pick<PathVertex, 'id' | 'position' | 'outgoing'>,
+  b: Pick<PathVertex, 'id' | 'position' | 'incoming'>, t: number, id: string): Split {
+  if (!Number.isFinite(t) || !(t > 0 && t < 1)) throw new RangeError('Expected an interior split')
+  checkId(id)
+  if (id === a.id || id === b.id) throw new Error('Duplicate vertex ID')
+  const insert = (position: Point, incoming: Point | null, outgoing: Point | null): Insert => ({
+    kind: 'insert', after: a.id, vertex: { id, position, incoming, outgoing, mode: incoming ? 'aligned' : 'free' }
+  })
+  if (!a.outgoing && !b.incoming) return [insert(a.position.lerp(b.position, t), null, null)]
+  const [l, r] = splitCubic({
+    p0: a.position, p1: a.outgoing ? a.position.add(a.outgoing) : a.position,
+    p2: b.incoming ? b.position.add(b.incoming) : b.position, p3: b.position
+  }, t)
+  return [
+    { kind: 'update', id: a.id, fields: { outgoing: l.p1.subtract(l.p0) } },
+    insert(l.p3, l.p2.subtract(l.p3), r.p1.subtract(r.p0)),
+    { kind: 'update', id: b.id, fields: { incoming: r.p2.subtract(r.p3) } }
+  ]
+}
+
+export function splitSegment(path: PathReader, index: number, t: number, id: string): Split {
+  if (!Number.isInteger(index) || index < 0 || path.size < 2 || index >= path.size - (path.closed ? 0 : 1))
+    throw new RangeError('Missing segment')
+  return splitEdge(path.vertex(index), path.vertex((index + 1) % path.size), t, id)
+}
+
+export interface PathOptions {
+  vertices?: readonly PathVertex[]
+  closed?: boolean
+  createId?: () => string
+}
+
+/** Single contour. The caller owns history, rendering and document identity. */
+export class Path implements EditablePath {
+  private rows: PathVertex[]
+  private offsets?: Map<string, number>
+  private ids = new Set<string>()
+  private readonly createId: () => string
+  private sequence = 0
+  private loop: boolean
+  private geometry = 0
+  private topology = 0
+
+  constructor(options: PathOptions = {}) {
+    this.createId = options.createId ?? (() => {
+      let id: string
+      do { id = 'v' + ++this.sequence } while (this.ids.has(id))
+      return id
+    })
+    this.loop = options.closed ?? false
+    this.rows = (options.vertices ?? []).map(v => {
+      if (this.ids.has(v.id)) throw new Error('Duplicate vertex ID')
+      this.ids.add(v.id)
+      return vertex(v)
+    })
+  }
+
+  get size(): number { return this.rows.length }
+  get closed(): boolean { return this.loop }
+  get geometryVersion(): number { return this.geometry }
+  get topologyVersion(): number { return this.topology }
+
+  vertex(index: number): PathVertex {
+    const v = this.rows[index]
+    if (!Number.isInteger(index) || !v) throw new RangeError('Missing vertex')
+    return v
+  }
+
+  indexOf(id: string): number {
+    if (!this.offsets) {
+      this.offsets = new Map()
+      this.rows.forEach((v, i) => this.offsets!.set(v.id, i))
+    }
+    return this.offsets.get(id) ?? -1
+  }
+
+  add(position: Point): PathVertex {
+    const v = vertex({ id: this.createId(), position, incoming: null, outgoing: null, mode: 'free' })
+    if (this.ids.has(v.id)) throw new Error('Duplicate vertex ID')
+    this.ids.add(v.id)
+    this.offsets?.set(v.id, this.size)
+    this.rows.push(v)
+    this.geometry++
+    this.topology++
+    return v
+  }
+
+  update(id: string, fields: Fields): void { this.apply([{ kind: 'update', id, fields }]) }
+  remove(id: string): void { this.apply([{ kind: 'remove', id }]) }
+  close(): void { this.apply([{ kind: 'close', closed: true }]) }
+  open(): void { this.apply([{ kind: 'close', closed: false }]) }
+
+  split(index: number, t: number): PathVertex {
+    this.apply(splitSegment(this, index, t, this.createId()))
+    return this.vertex(index + 1)
+  }
+
+  /** Preflight the entire batch. Coordinate-only edits stage just the touched rows. */
+  apply(changes: readonly PathChange[]): void {
+    let closed = this.loop, topology = false
+    const staged = new Map<string, PathVertex | null>()
+    const edits: (() => void)[] = []
+    const get = (id: string) => {
+      const row = staged.has(id) ? staged.get(id) : this.rows[this.indexOf(id)]
+      if (!row) throw new Error('Unknown vertex: ' + id)
+      return row
+    }
+    let reordered = false
+    for (const change of changes) {
+      switch (change.kind) {
+        case 'close':
+          if (typeof change.closed !== 'boolean') throw new Error('Invalid closure')
+          closed = change.closed
+          break
+        case 'insert': {
+          const v = vertex(change.vertex)
+          if (staged.has(v.id) ? staged.get(v.id) : this.ids.has(v.id)) throw new Error('Duplicate vertex ID')
+          const after = change.after
+          if (after !== null) get(after)
+          staged.set(v.id, v)
+          reordered = true
+          edits.push(() => {
+            const i = after === null ? -1 : this.rows.findIndex(row => row.id === after)
+            this.rows.splice(i + 1, 0, v)
+            this.ids.add(v.id)
+          })
+          break
+        }
+        case 'remove': {
+          const id = change.id
+          get(id)
+          staged.set(id, null)
+          reordered = true
+          edits.push(() => {
+            this.rows.splice(this.rows.findIndex(v => v.id === id), 1)
+            this.ids.delete(id)
+          })
+          break
+        }
+        case 'update': {
+          const id = change.id, old = get(id)
+          const next = vertex({ ...old, ...change.fields, id })
+          topology ||= !!old.incoming !== !!next.incoming || !!old.outgoing !== !!next.outgoing
+          staged.set(id, next)
+          const i = reordered ? -1 : this.indexOf(id)
+          edits.push(() => { this.rows[i < 0 ? this.rows.findIndex(v => v.id === id) : i] = next })
+          break
+        }
+        default: throw new Error('Unknown path change')
+      }
+    }
+    if (!edits.length && closed === this.loop) return
+    for (const edit of edits) edit()
+    if (reordered) this.offsets = undefined
+    if (topology || reordered || closed !== this.loop) this.topology++
+    this.loop = closed
+    this.geometry++
+  }
+
+  writeTo(sink: PathSink): void {
+    if (!this.size) return
+    const first = this.rows[0].position
+    sink.moveTo(first.x, first.y)
+    for (let i = 1; i < this.size + Number(this.closed && this.size > 1); i++) {
+      const a = this.rows[i-1], b = this.rows[i % this.size]
+      if (!a.outgoing && !b.incoming) {
+        if (i < this.size) sink.lineTo(b.position.x, b.position.y)
+      } else {
+        const c = a.outgoing ? a.position.add(a.outgoing) : a.position
+        const d = b.incoming ? b.position.add(b.incoming) : b.position
+        sink.bezierCurveTo(c.x, c.y, d.x, d.y, b.position.x, b.position.y)
+      }
+    }
+    if (this.closed) sink.closePath()
+  }
+}

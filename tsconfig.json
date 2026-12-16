@@ -18,6 +18,7 @@
       "palka/input": ["./src/core/input.ts"],
       "palka/registry": ["./src/core/registry.ts"],
       "palka/events": ["./src/core/events.ts"],
+      "palka/bezier": ["./src/core/bezier.ts"],
       "palka/geometry": ["./src/core/geometry/index.ts"]
     },
     "strict": true
