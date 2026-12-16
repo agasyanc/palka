@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Edit keyframes](docs/animation.md#editing-keyframes) across a selection with isolated previews and one undo command per gesture.
+
 - Describe values and bind edits to selections with [Properties](docs/properties.md).
 - Evaluate typed [animation tracks](docs/animation.md) at independent times without writing to the document.
 

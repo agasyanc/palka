@@ -88,3 +88,83 @@ track.sample(1) // { x: 2, y: 4 }
 - Persist IDs, values, times and application-defined interpolation names. Resolve
   them through trusted code on load. The runtime address contains a descriptor,
   and its lookup key is internal to the index. The module does not define a file format.
+
+## Editing keyframes
+
+Load the optional `palka/keyframes` entry for key editing. Its browser imports
+are `palka/animation`, `palka/properties` and `palka/events`. The example also
+uses `palka/history` and `palka/interaction`. Playback can use the animation
+entry alone.
+
+Use one editor per document or composition. Supply the same history instance
+as other edits. Choose this binding explicitly when a field is in key mode.
+Keep the regular binding for base edits.
+
+```ts
+import { Property, ValueType } from 'palka/properties'
+import { Interpolator, PropertyAddress, Track } from 'palka/animation'
+import { KeyframeEditor } from 'palka/keyframes'
+import { InteractionController } from 'palka/interaction'
+import { History } from 'palka/history'
+
+type Item = { id: string, x: number, locked?: boolean }
+const x = new Property('x', new ValueType<number>('number'), (item: Item) => item.x)
+const address = (item: Item) => new PropertyAddress(item.id, x)
+const a = { id: 'a', x: 1 }
+const b = { id: 'b', x: 2 }
+const selection = [a, b]
+const slide = new Track(address(a), [
+  { time: 0, value: 10 },
+  { time: 2, value: 30 }
+], Interpolator.linear)
+
+const history = new History()
+const editor = new KeyframeEditor(history, [slide])
+editor.seek(1)
+const field = editor.bind(x, () => selection, {
+  address,
+  canEdit: item => !item.locked,
+  interpolator: Interpolator.linear,
+  apply: (initial, delta: number) => initial + delta
+})
+
+const gesture = new InteractionController<number>()
+const edit = field.createEdit()
+if (edit) {
+  gesture.begin(edit)
+  gesture.update(3)
+  gesture.update(5)
+  editor.read(address(a), a) // 25
+  editor.read(address(b), b) // 7
+  gesture.commit()
+}
+history.undo() // 20 and 2 at time 1
+history.redo() // 25 and 7 again
+// a.x and b.x still hold 1 and 2
+```
+
+- `bind` returns a PropertyBinding. Its reading follows the current selection
+  and includes the preview. Create the edit on first input. It captures the
+  selected targets, time, addresses and initial values. Send the full change
+  since the start of the gesture on every update. Keep `apply` pure. To set
+  absolute values use `apply: (_, value: number) => value`.
+- On Escape or panel disposal call `gesture.cancel()`. Cancel before rebinding a
+  control or scrubbing. A time change also invalidates the draft, so a late
+  commit cannot move keys to a different time. Callers still own the controller.
+- A locked target makes the whole selection unavailable. Check membership and
+  edit permissions in `canEdit`. If targets share an address, they must agree on
+  the new value. The editor publishes each preview only after all inputs succeed.
+- Use `editor.read(address, target)` to draw the current preview. Listen to
+  `preview` for updates and cancellation, `time` for seeking and `change` for
+  committed edits, undo and redo. Only `change` represents a document mutation.
+  Rebuild export contexts from `editor.tracks` on change. Earlier contexts keep
+  their own immutable tracks.
+- Committing compares each result with its starting value via ValueType.equals.
+  Unchanged values create no key. Editing an interpolated value inserts a key.
+  Editing an exact key replaces its value. Track.withKey preserves the outgoing
+  interval rule when splitting an interval. Custom easing starts again on each
+  side of the split.
+- In key mode an untracked target starts at its base value. Its first changed
+  value creates a single-key track, which holds that value for **all** times.
+  Include an earlier key if you want a transition. Undo removes the new track.
+  Saving tracks and choosing how to address document objects remain application tasks.

@@ -54,6 +54,21 @@ export class Track<T, V> {
     Object.freeze(this)
   }
 
+  /** Replace the value at an exact time or split the surrounding interval. */
+  withKey(time: number, value: V): Track<T, V> {
+    finite(time)
+    const keys = this.keys.slice()
+    const index = keys.findIndex(key => key.time >= time)
+    if (index < 0) keys.push({ time, value })
+    else if (keys[index].time === time) {
+      if (this.address.property.type.equals(keys[index].value, value)) return this
+      keys[index] = { ...keys[index], value }
+    } else {
+      keys.splice(index, 0, { time, value, interpolator: keys[index - 1]?.interpolator })
+    }
+    return new Track(this.address, keys, this.interpolator)
+  }
+
   sample(time: number): V {
     finite(time)
     const keys = this.keys

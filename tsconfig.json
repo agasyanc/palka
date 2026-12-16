@@ -7,6 +7,8 @@
     "emitDeclarationOnly": true,
     "outDir": "dist/types",
     "paths": {
+      "palka/animation": ["./src/core/animation.ts"],
+      "palka/properties": ["./src/core/properties.ts"],
       "palka/color": ["./src/core/color.ts"],
       "palka/number": ["./src/core/number.ts"],
       "palka/rendering": ["./src/core/rendering.ts"],

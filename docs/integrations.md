@@ -39,6 +39,7 @@ from the table run on their own. Bundlers resolve these imports automatically.
 
 | Module | Also map |
 | --- | --- |
+| `keyframes` | `animation`, `properties`, `events` |
 | `actions`, `input`, `history`, `notifications`, `selection`, `tools` | `events` |
 | `dom` | `input`, `events` |
 | `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |

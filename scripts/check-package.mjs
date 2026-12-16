@@ -44,6 +44,26 @@ try {
     const address = new PropertyAddress('photo', opacity)
     const fade = new Track(address, [{time: 0, value: 0}, {time: 1, value: 1}], Interpolator.linear)
     const frame = new EvaluationContext(0.5, [fade])
+    import { KeyframeEditor } from '${name}/keyframes'
+    import { History as KeyHistory } from '${name}/history'
+    import { InteractionController as KeyController } from '${name}/interaction'
+    const keyHistory = new KeyHistory()
+    const editor = new KeyframeEditor(keyHistory, [fade])
+    const photo = { opacity: 0.3 }
+    const field = editor.bind(opacity, () => [photo], {
+      address: () => address,
+      apply: (initial, change: { delta: number }) => initial + change.delta
+    })
+    const gesture = new KeyController<{ delta: number }>()
+    gesture.begin(field.createEdit()!)
+    gesture.update({ delta: 0.5 })
+    gesture.commit()
+    if (editor.read(address, photo) !== 0.5 || photo.opacity !== 0.3) throw Error('Key edit')
+    keyHistory.undo()
+    if (editor.read(address, photo) !== 0) throw Error('Key undo')
+    new EvaluationContext(1, editor.tracks)
+    // @ts-expect-error a key delta must be numeric
+    if (false) field.createEdit()?.update({ delta: false })
     const alpha: number = frame.read(address, {opacity: 1})
     if (alpha !== 0.5) throw Error('Invalid sample')
     // @ts-expect-error a numeric track cannot store boolean keys
