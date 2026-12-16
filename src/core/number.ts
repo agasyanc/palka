@@ -1,3 +1,45 @@
+export interface NumberConstraint {
+  min?: number
+  max?: number
+  round?: 'nearest' | 'floor' | 'ceil' | 'trunc'
+  /** Multiples of this positive step, measured from zero. */
+  step?: number
+}
+
+/** Round once, then enforce inclusive output bounds. No rounding by default. */
+export function numberConstraint({ min, max, step, round }: NumberConstraint): (value: number) => number {
+  const low = min ?? -Infinity, high = max ?? Infinity
+  if ((min !== undefined && !Number.isFinite(min)) || (max !== undefined && !Number.isFinite(max)) || low > high) {
+    throw new RangeError('Invalid number bounds')
+  }
+  if (step !== undefined && (!Number.isFinite(step) || step <= 0)) throw new RangeError('Invalid number step')
+  let quantize: ((value: number) => number) | undefined
+  switch (round ?? (step === undefined ? undefined : 'nearest')) {
+    case undefined: break
+    case 'nearest': quantize = Math.round; break
+    case 'floor': quantize = Math.floor; break
+    case 'ceil': quantize = Math.ceil; break
+    case 'trunc': quantize = Math.trunc; break
+    default: throw new RangeError('Invalid rounding mode')
+  }
+  const unit = step ?? 1
+  return value => {
+    if (!Number.isFinite(value)) throw new RangeError('Expected a finite number')
+    if (quantize) {
+      let scaled = value / unit
+      // Decimal steps can move a boundary by one floating-point rounding error.
+      if (unit !== 1 && Math.abs(scaled) < 1 / Number.EPSILON) {
+        const boundary = Math.round(scaled * 2) / 2
+        if (Math.abs(scaled - boundary) <= Number.EPSILON * Math.abs(scaled)) scaled = boundary
+      }
+      value = quantize(scaled) * unit
+      if (!Number.isFinite(value)) throw new RangeError('Number constraint overflow')
+    }
+    const result = Math.max(low, Math.min(high, value))
+    return result === 0 ? 0 : result
+  }
+}
+
 /** A relative change is always measured from the beginning of the edit. */
 export type NumberChange =
   | { readonly type: 'set', readonly value: number }

@@ -39,6 +39,8 @@ from the table run on their own. Bundlers resolve these imports automatically.
 
 | Module | Also map |
 | --- | --- |
+| `animation-handles` | `animation`, `motion`, `bezier`, `geometry` |
+| `motion` | `bezier`, `geometry` |
 | `keyframes` | `animation`, `properties`, `events` |
 | `actions`, `input`, `history`, `notifications` | `events` |
 | `path` | `bezier`, `geometry` |

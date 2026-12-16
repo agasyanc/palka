@@ -36,3 +36,97 @@ button:disabled { opacity: .48; cursor: default }
 .grid-board button { color: white; background: #503ab1 }
 .grid-options { color: #24233a; background: white; border: 1px solid #dcdbe1; border-radius: 12px; box-shadow: 0 6px 24px #29233d24 }
 .grid-options button { display: block; width: 100% }
+
+.flight { font-variant-numeric: tabular-nums }
+.flight-bar, .flight-stats, .flight-ticks, .flight-transport, .flight-bar [role=group] {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px
+}
+.flight-bar, .flight-stats, .flight-bar [role=group] { flex-wrap: wrap }
+.flight-bar button, .flight-bar select { font: inherit; font-size: 15px; padding: 8px 12px }
+.flight-bar select { border: 1px solid #dcdbe1; border-radius: 8px; background: white; color: inherit; margin-left: 4px }
+.flight button[aria-pressed=true], .flight .flight-play { background: #503ab1; color: white }
+.flight :focus-visible { outline: 3px solid #b53f17; outline-offset: 3px }
+.flight-map { display: block; width: 100%; margin: 18px 0; border-radius: 10px; background: radial-gradient(#dcd8ef 1px, transparent 1px) center / 18px 18px #f7f6fc }
+.flight-stats { font-size: 14px; margin-bottom: 12px; color: #514d63 }
+.flight-stats strong { font-size: 16px; color: #24233a }
+.flight-stats [data-speed] { color: #503ab1; margin-left: 4px }
+.flight-stats [data-peak] { font-size: 13px }
+.flight-stats [data-state] { color: #963912; margin-left: auto }
+.flight-stats [data-angle] { text-align: right; min-width: 90px }
+.flight-plot { position: relative; cursor: crosshair; touch-action: none; user-select: none }
+.flight-plot svg { width: 100%; height: clamp(86px, 13vw, 122px); display: block }
+.flight-plot i { position: absolute; transform: translate(-50%,-50%); height: 10px; width: 10px; border-radius: 50%; background: #b53f17; border: 2px solid white; pointer-events: none }
+.flight-ticks { font-size: 13px; margin: 4px 0 16px; color: #514d63 }
+.flight-transport { gap: 16px }
+.flight-transport button { flex: 0 0 84px }
+.flight-transport input { margin: 0; height: 36px; min-width: 0; cursor: pointer }
+.flight-transport [data-time] { white-space: nowrap; min-width: 56px; text-align: right }
+@media (max-width: 580px) {
+  .flight-bar [role=group] { width: 100%; gap: 4px }
+  .flight-bar button { padding: 8px 6px; font-size: 14px; flex-grow: 1 }
+  .flight-stats { display: grid; grid-template-columns: 1fr auto; gap: 2px }
+  .flight-stats [data-peak], .flight-stats [data-angle] { text-align: right }
+  .flight-stats [data-state] { margin-left: 0 }
+  .flight-transport { gap: 8px }
+  .flight-transport button { flex-basis: 68px }
+}
+
+.path-demo svg {
+  display:block; width:100%; margin:16px 0; touch-action:none; border-radius:12px;
+  background:radial-gradient(#d9d6ec 1px, transparent 1.2px) center / 20px 20px #f7f6fc
+}
+.path-demo :focus-visible { outline:3px solid #543ac4; outline-offset:3px }
+.path-demo path, .path-demo line { vector-effect:non-scaling-stroke }
+.path-demo .contour { stroke:#5c42c7; stroke-width:3; stroke-linejoin:round }
+.path-demo [data-edge] { fill:none; stroke:transparent; stroke-width:18; cursor:copy }
+.path-demo [data-edge]:hover { stroke:#6249ca20 }
+.path-demo line { stroke:#a84b16; stroke-dasharray:4 3; pointer-events:none }
+.path-demo [data-vertex] { cursor:grab; fill:white; stroke:#5039ba; stroke-width:2 }
+.path-demo [data-vertex].chosen { fill:#5841bd }
+.path-demo [data-part]:not([data-part=anchor]) { stroke:#a84b16; fill:#ffcf90 }
+.path-demo [data-part]:not([data-part=anchor]).chosen { fill:#b04910 }
+.path-demo [data-vertex]:hover { stroke-width:3 }
+.path-demo svg:active, .path-demo svg:active g { cursor:grabbing }
+.path-demo select { font:inherit; border:1px solid #87829b; color:inherit; background:white; padding:6px; border-radius:7px }
+.path-demo .coordinates { margin-left:auto; white-space:pre; font-variant-numeric:tabular-nums }
+.path-demo [role=group] button { padding:6px 10px; min-width:36px; margin:2px }
+.path-demo #path-help { font-size:14px; color:#514d63; margin:14px 0 0 }
+.path-demo .actions:first-child button:nth-child(3) { background:#5841bd; color:white }
+.path-demo .backdrop { stroke:#938aaa; fill:none; stroke-width:2; pointer-events:none }
+.path-demo .tip { fill:#bc4915; pointer-events:none }
+.path-demo.drawing svg, .path-demo.drawing [data-edge] { cursor:crosshair }
+.path-demo.drawing [data-vertex="0"] { cursor:pointer; stroke:#087665 }
+.path-demo .draw { background:#312560; color:white }
+.path-demo .pen-help { color:#514d63; font-size:14px; margin:14px 0 0 }
+.path-demo .guide { stroke:#5841bd; stroke-width:1.5; stroke-dasharray:6 4; fill:none; pointer-events:none }
+
+.path-demo .marquee {
+  fill: #5841bd1c;
+  stroke: #5841bd;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.studio { background:white; border:1px solid #dcdbe1; border-radius:16px; font-size:14px; padding:14px }
+.studio-row, .studio [role=group] { display:flex; align-items:center; flex-wrap:wrap; gap:5px }
+.studio-row { justify-content:space-between; gap:10px }
+.studio button { padding:8px 11px; background:#f3f2f8; min-width:34px }
+.studio button[aria-pressed=true] { color:white; background:#352b65 }
+.studio :focus-visible { outline:3px solid #164ed7; outline-offset:2px }
+.studio [data-color] { background:var(--paint); width:30px; height:30px; min-width:30px; border-radius:50%; border:2px solid white; box-shadow:0 0 0 1px #cecbd9 }
+.studio [data-color][aria-pressed=true] { background:var(--paint); box-shadow:0 0 0 2px #252644 }
+.studio [data-color]:hover { box-shadow:0 0 0 2px #7154db }
+.studio-stage { position:relative; height:clamp(340px,52vh,560px); margin:14px 0; border-radius:10px; background:#f7f6fc }
+.studio canvas { position:absolute; inset:0; width:100%; height:100%; border-radius:inherit; touch-action:none }
+.studio canvas:first-child { background-image:radial-gradient(#cbc7de 1px, transparent 1.4px) }
+.studio canvas + canvas { pointer-events:none }
+.studio span { width:48px; text-align:center; font-variant-numeric:tabular-nums }
+.studio output, .studio p { color:#514d63 }
+.studio p { margin:12px 0 6px }
+.studio summary { cursor:pointer; color:#503ab1 }
+@media (max-width:560px) {
+  .studio { padding:10px }
+  .studio button { padding:7px; font-size:13px }
+  .studio output { order:3; width:100% }
+}

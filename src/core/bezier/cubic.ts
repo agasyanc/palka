@@ -30,6 +30,35 @@ export function cubicDerivative(b: BezierSegment, t: number): Point {
   );
 }
 
+/** Forward unit direction. At an endpoint use the first nonzero chord into the curve. */
+export function cubicTangent(b: BezierSegment, t: number): Point | null {
+  if (!Number.isFinite(t)) throw new RangeError('Expected finite cubic parameter');
+  const { p0, p1, p2, p3 } = b;
+  let direction = cubicDerivative(b, t);
+  if (t === 0 || t === 1) {
+    if (!direction.x && !direction.y) direction = t === 0 ? p2.subtract(p0) : p3.subtract(p1);
+    if (!direction.x && !direction.y) direction = p3.subtract(p0);
+  } else {
+    // Test cancellation relative to the terms being summed. A fixed world
+    // tolerance would incorrectly discard small curves or short handles.
+    const s = 1 - t;
+    const a = Math.max(Math.abs(p1.x - p0.x), Math.abs(p1.y - p0.y));
+    const b1 = Math.max(Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
+    const c = Math.max(Math.abs(p3.x - p2.x), Math.abs(p3.y - p2.y));
+    const scale = 3 * (s*s*a + 2*Math.abs(s*t)*b1 + t*t*c);
+    if (Math.max(Math.abs(direction.x), Math.abs(direction.y)) <= 8 * Number.EPSILON * scale) {
+      // An even-order leading term reverses direction. For a cubic stall
+      // with zero second derivative, the endpoint chord follows the tangent.
+      const second = cubicSecondDerivative(b, t);
+      const bound = 6 * (Math.abs(s)*(a+b1) + Math.abs(t)*(b1+c));
+      if (Math.max(Math.abs(second.x), Math.abs(second.y)) > 8 * Number.EPSILON * bound) return null;
+      direction = p3.subtract(p0);
+    }
+  }
+  const length = direction.length();
+  return length && Number.isFinite(length) ? direction.divide(length) : null;
+}
+
 export function cubicSecondDerivative(b: BezierSegment, t: number): Point {
   const s = 1 - t;
   return new Point(

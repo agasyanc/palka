@@ -37,8 +37,11 @@ unchanged in an npm app, install with an alias instead:
 npm install palka@npm:@agasyanc/palka
 ```
 
-For offline use, download the [GitHub release archive](https://github.com/agasyanc/palka/releases/download/v1.3.0/palka-1.3.0.tgz).
-It uses the short name too. This checkout builds 39 ES modules and an optional stylesheet for both distributions.
+For offline use, download `palka-1.4.0.tgz` from [GitHub releases](https://github.com/agasyanc/palka/releases).
+The archive uses the short name too.
+Both distributions include 41 ES modules and an optional stylesheet.
+
+Upgrading a hand-written import map from 1.3? Check the [new dependencies](CHANGELOG.md#140).
 
 Upgrading an import map from 1.1? Add `palka/events` when using `palka/input`
 or `palka/dom`. See the [module dependencies](docs/integrations.md#browser-dependencies).
@@ -63,8 +66,11 @@ outline lives on a separate transparent canvas. Try zooming while the note is op
 
 | Goal | Start here | What to check |
 | --- | --- | --- |
+| [Draw in Studio](https://agasyanc.github.io/palka/#studio) | [Model](examples/studio/model.js) · [Editor](examples/studio/editor.js) · [Guide](docs/studio.md) | Edit Bézier handles, resize and snap a selection, copy objects and add a custom tool. |
+| [Try motion](https://agasyanc.github.io/palka/#motion) | [Source](examples/motion.js) · [Guide](docs/animation.md#auto-orientation-and-speed-graph) | Scrub the speed graph, then compare travel and path headings on a return leg. |
 | [Try a popover](https://agasyanc.github.io/palka/#popover) | [Source](examples/popover.js) · [Guide](docs/ui.md#popover) | Open near an edge, then dismiss with Escape. |
 | [Try command menus](https://agasyanc.github.io/palka/#menus) | [Source](examples/menus.js) · [Guide](docs/ui.md#command-menus) | Navigate a submenu with the arrow keys. |
+| [Try paths](https://agasyanc.github.io/palka/#paths) | [Source](examples/paths.js) · [Guide](docs/path.md#interactive-editor) | Draw contours, Shift-click to group vertices, edit handles, split segments and undo gestures. |
 | [Try shapes](https://agasyanc.github.io/palka/#shapes) | [Source](examples/shapes.js) · [Guide](docs/editing.md#shape-tool) | Draw a rectangle or ellipse and compare width editing with moving an anchor. |
 | [Try history](https://agasyanc.github.io/palka/#history) | [Slider](examples/history.js) · [Node script](examples/history.mjs) | One drag creates a single undo step. |
 | [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI, an SVG connector and HTML input share one camera. |
@@ -110,8 +116,8 @@ Each name below is a public subpath under `palka/`.
 
 | You need | Read | Modules |
 | --- | --- | --- |
-| Editable contours | [Path and atomic edits](docs/path.md) | `path` |
-| Measurements, paths and snapping | [Data and geometry](docs/data.md) | `geometry`, `bezier`, `color`, `snapping`, `events` |
+| Editable contours | [Path, PenTool and atomic edits](docs/path.md) | `path` |
+| Measurements, paths and snapping | [Data and geometry](docs/data.md) · [Bézier handles](docs/data.md#editing-handles) | `geometry`, `bezier`, `color`, `snapping`, `events` |
 | Picking, traversal, caching and drawing | [Scene and rendering](docs/scene.md) | `scene`, `registry`, `rendering`, `canvas`, `canvas-pipeline` |
 | Selection, gestures and undo | [Editing](docs/editing.md) | `selection`, `targets`, `hit`, `gizmo`, `tools`, `interaction`, `transform`, `preview`, `history` |
 | Copying selections, choosing formats and lazy encoding | [Clipboard](docs/clipboard.md) | `clipboard` |
@@ -120,8 +126,10 @@ Each name below is a public subpath under `palka/`.
 | Editor sessions and extensions | [Session](docs/session.md) | `session` |
 | [Shared editor actions](docs/keyboard.md#shared-editor-actions) | [Keyboard](docs/keyboard.md) | `actions` |
 | Keyboard shortcuts, text focus and held keys | [Keyboard](docs/keyboard.md) | `shortcuts`, `dom` |
-| Edit keyframes with undo | [Keyframe editing](docs/animation.md#editing-keyframes) | `keyframes` |
-| Sample keyframes and compose channels | [Animation](docs/animation.md) · [Channels](docs/animation.md#composing-channels) | `animation` |
+| Edit keyframes with undo | [Keyframe editing](docs/animation.md#editing-keyframes) · [Insert keys](docs/animation.md#insert-a-key-without-changing-motion) · [Preview with expressions](docs/animation.md#preview-with-expressions) | `keyframes` |
+| Drag path and timing handles | [Handle interactions](docs/animation.md#drag-spatial-and-temporal-handles) | `animation-handles`, `keyframes` |
+| Move along a cubic at constant speed | [Motion](docs/animation.md#spatial-motion) · [Derivatives](docs/animation.md#direction-and-velocity) · [Velocity](docs/animation.md#sample-velocity) · [Arc lengths](docs/data.md#arc-length-tables) | `motion`, `bezier` |
+| Sample keyframes and compose channels | [Animation](docs/animation.md) · [Curves](docs/animation.md#curves-and-easing) · [Channels](docs/animation.md#composing-channels) | `animation` |
 | Typed, shared property descriptions | [Properties](docs/properties.md) | `properties` |
 | Contextual property sections and scheduling | [Inspector](docs/inspector.md) | `inspector` |
 | Messages, recovery actions and connection status | [Notifications](docs/notifications.md) | `notifications`, `events` |
@@ -136,7 +144,8 @@ WebGL, Skia text, animation, video, collaboration and UI.
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-Run `npm test` to build and exercise the public modules. Then run
+Run `npm ci` and `npm test` to build and exercise the public modules.
+Run `npm run test:ui` with Google Chrome installed. Then run
 `npm run check:package` to install the archive offline in a temporary project and
 check its JavaScript imports and TypeScript declarations. Run `npm run pack:npm`
 to build and verify the scoped archive for the registry. Change the TypeScript in

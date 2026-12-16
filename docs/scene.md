@@ -75,11 +75,19 @@ host calls `invalidateBounds()`.
 ### Registry
 
 `palka/registry` resolves a service by walking the object's prototype chain.
-The nearest registration wins. A miss returns undefined. Registrations are
-local to each registry. The release function removes only its own registration.
-Use `registerDefault(type, service)` for a built-in service. At each prototype,
-an explicit registration takes precedence over its default. Releasing it or
-calling `unregister(type)` reveals that default again. `clear()` removes both.
+The nearest prototype with a registration wins. A default for a subclass
+takes precedence over an explicit registration for its parent. A miss returns
+`undefined`. Each registry keeps one table keyed by prototype. Lookup reads
+the active service once per visited prototype without caching individual nodes.
+
+- `registerDefault(type, service)` sets or replaces the built-in service.
+  An active override stays in effect until removed.
+- `register(type, service)` replaces the override and returns a release function.
+  A stale release cannot remove a newer registration, even for the same service.
+- `unregister(type)` returns `true` only when it removes an override. Like release,
+  it restores the latest default or resumes lookup on the parent prototype.
+- `clear()` removes both defaults and overrides from this registry.
+
 The caller manages the lifetime of the services.
 
 ```js

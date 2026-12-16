@@ -7,6 +7,8 @@
     "emitDeclarationOnly": true,
     "outDir": "dist/types",
     "paths": {
+      "palka/motion": ["./src/core/motion.ts"],
+      "palka/bezier": ["./src/core/bezier.ts"],
       "palka/animation": ["./src/core/animation.ts"],
       "palka/properties": ["./src/core/properties.ts"],
       "palka/color": ["./src/core/color.ts"],
@@ -19,7 +21,6 @@
       "palka/hit": ["./src/core/hit.ts"],
       "palka/registry": ["./src/core/registry.ts"],
       "palka/events": ["./src/core/events.ts"],
-      "palka/bezier": ["./src/core/bezier.ts"],
       "palka/geometry": ["./src/core/geometry/index.ts"]
     },
     "strict": true

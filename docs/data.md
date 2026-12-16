@@ -7,7 +7,7 @@
 - [Spatial queries](#spatial-queries)
 - [Color](#color)
 - [Bézier curves](#bézier-curves)
-- [Editing handles](#editing-handles) · [Automatic handles](#automatic-handles)
+- [Editing handles](#editing-handles) · [Automatic handles](#automatic-handles) · [Arc lengths](#arc-length-tables)
 - [Path commands](#path-commands)
 - [Snapping and scaling](#snapping-and-scaling)
 
@@ -57,11 +57,27 @@ const cards = [
 ]
 const index = new SpatialIndex(cards, card => card.bounds)
 const visible = index.query(new Rectangle(0, 0, 300, 200))
-const hits = index.query(new Rectangle(50, 40, 0, 0))
-const top = hits.at(-1) // Review
+const pointer = new Rectangle(50, 40, 0, 0)
+const top = index.findLast(pointer, card => card) // Review
+
+// Reject a candidate and return a typed result for the next eligible card.
+const locked = new Set([cards[1]])
+const hit = index.findLast(pointer, card =>
+  locked.has(card) ? null : { card, part: 'body' }) // Draft
 ```
 
-Queries include touching edges and preserve duplicates. Bounds are copied and
+`findLast(area, test)` visits intersecting candidates in reverse input order
+and stops on the first result other than `null`. It returns `null` on a miss.
+A segment parameter of `0` is a valid result. Use `query` to collect all
+candidates in forward order. Both methods include touching points and lines.
+
+For curves or masks, supply conservative bounds and run the precise test
+inside the callback. Expand the query for pointer tolerance in the same
+coordinate system. For example, with uniform zoom, divide the tolerance in
+CSS pixels by the zoom factor before searching document coordinates.
+Camera movement alone does not invalidate a document-space index.
+
+Queries preserve duplicates. Bounds are copied and
 items keep their identity. Rebuild after geometry, membership or order changes.
 Keep the query and bounds in the same coordinate system.
 
@@ -102,6 +118,28 @@ const [quarter] = arcSegments(new Point(), 100, 0, Math.PI / 2)
 const midpoint = cubicPoint(quarter, 0.5)
 const [left, right] = splitCubic(quarter, 0.5)
 ```
+
+## Cubic tangents
+
+Use `cubicTangent(segment, t)` to orient a label or arrow along a path. It
+returns a unit vector pointing toward increasing Bézier parameter. Use
+`cubicDerivative` when you also need the parameter-dependent magnitude.
+
+```ts
+import { Point } from 'palka/geometry'
+import { cubicTangent } from 'palka/bezier'
+
+const a = new Point(0, 0), b = new Point(3, 4)
+const line = { p0: a, p1: a, p2: b, p3: b }
+const forward = cubicTangent(line, 0) // Point(0.6, 0.8)
+const radians = forward?.angle()
+```
+
+A collapsed endpoint handle uses the next distinct control point. An
+interior stall can still have a common forward direction on both sides.
+At a reversal or on a constant curve the direction is ambiguous and the
+result is `null`. Parameters outside [0, 1] follow the cubic polynomial.
+For distance-based motion see [direction and velocity](animation.md#direction-and-velocity).
 
 ## Editing handles
 
@@ -178,6 +216,43 @@ const middle = cubicPoint(segment, 0.5)
 - Recompute the moved anchor and its immediate automatic neighbors after a
   position edit. For manual editing, capture the computed pair and use
   `moveHandle`. Store the editing mode in the document if it must survive reload.
+- For [motion](animation.md#spatial-motion) pass `handles[0].outgoing` and
+  `handles[1].incoming` to `Motion.cubic`. Smooth geometry alone does not
+  guarantee a continuous playback speed across keys.
+
+## Arc length tables
+
+Build an `ArcLengthTable` once for a cubic when placing many points, dashes
+or labels along it. The table snapshots the four control points. Create a
+new table after editing the geometry.
+
+```ts
+import { Point } from 'palka/geometry'
+import { ArcLengthTable } from 'palka/bezier'
+
+const arc = new ArcLengthTable({
+  p0: new Point(0, 0),   p1: new Point(0, 100),
+  p2: new Point(100, 100), p3: new Point(100, 0)
+})
+const distances = [0, 0.25, 0.5, 0.75, 1].map(f => f * arc.length)
+const markers = distances.map(d => arc.pointAt(d))
+const t = arc.parameterAt(arc.length / 2) // 0.5 on this symmetric curve
+markers[2] // Point(50, 75)
+```
+
+- `length` is the estimated total distance in the input coordinate system.
+  Both lookup methods accept **absolute distances**. Multiply a fraction by
+  `length` first. Values outside the curve clamp to the nearest end.
+- `parameterAt(distance)` returns a Bézier parameter for use with
+  `cubicPoint`, `cubicDerivative` or `splitCubic`. For a point with zero
+  length it returns 0. `pointAt(distance)` returns a fresh point.
+- The table adaptively integrates speed and stores parameter, length and
+  speed samples. Each lookup searches those samples and solves a local cubic
+  without integrating the path again. Distances are numerical approximations.
+  Equal arc lengths can have different straight-line distances across bends.
+
+Use [spatial motion](animation.md#spatial-motion) to share this lookup
+between animation frames.
 
 ## Path commands
 

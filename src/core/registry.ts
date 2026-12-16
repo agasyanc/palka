@@ -1,42 +1,62 @@
 export type ClassKey<T extends object> = abstract new (...args: never[]) => T
 
+interface Registration<Service> {
+  service: Service
+  fallback: Service | undefined
+  explicit: boolean
+}
+
 /** Each registry owns its mappings. The caller owns the registered instances. */
 export class Registry<Service extends object, Target extends object = object> {
-  private entries = new Map<object, { service: Service }>()
-
-  private defaults = new Map<object, Service>()
+  private registrations = new Map<object, Registration<Service>>()
 
   /** Used when this prototype has no explicit registration. */
   registerDefault(type: ClassKey<Target>, service: Service): void {
-    this.defaults.set(type.prototype, service)
+    const key = type.prototype
+    const current = this.registrations.get(key)
+    if (current?.explicit) current.fallback = service
+    else this.registrations.set(key, { service, fallback: service, explicit: false })
   }
 
   /** Replaces any previous mapping. A stale release cannot remove its replacement. */
   register(type: ClassKey<Target>, service: Service): () => void {
     const key = type.prototype
-    const entry = { service }
-    this.entries.set(key, entry)
+    const fallback = this.registrations.get(key)?.fallback
+    const entry = { service, fallback, explicit: true }
+    this.registrations.set(key, entry)
     return () => {
-      if (this.entries.get(key) === entry) this.entries.delete(key)
+      if (this.registrations.get(key) === entry) this.removeOverride(key, entry)
     }
   }
 
   resolve(target: Target): Service | undefined {
     let prototype = Object.getPrototypeOf(target)
     while (prototype) {
-      const service = this.entries.get(prototype)?.service ?? this.defaults.get(prototype)
-      if (service) return service
+      const entry = this.registrations.get(prototype)
+      if (entry) return entry.service
       prototype = Object.getPrototypeOf(prototype)
     }
     return undefined
   }
 
   unregister(type: ClassKey<Target>): boolean {
-    return this.entries.delete(type.prototype)
+    const key = type.prototype
+    const entry = this.registrations.get(key)
+    if (!entry?.explicit) return false
+    this.removeOverride(key, entry)
+    return true
+  }
+
+  private removeOverride(key: object, entry: Registration<Service>): void {
+    if (entry.fallback) {
+      entry.service = entry.fallback
+      entry.explicit = false
+    } else {
+      this.registrations.delete(key)
+    }
   }
 
   clear(): void {
-    this.entries.clear()
-    this.defaults.clear()
+    this.registrations.clear()
   }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { NumberEdit, applyNumberChange, parseNumberExpression as parse } from 'palka/number'
+import { numberConstraint, NumberEdit, applyNumberChange, parseNumberExpression as parse } from 'palka/number'
 
 test('absolute literals and one binary operation', () => {
   for (const [raw, value] of [['50', 50], ['-10', -10], ['=120', 120], ['=-45', -45],
@@ -69,4 +69,29 @@ test('mixed steps accumulate once and can be evaluated independently for each ta
   edit.preview('=-5')
   assert.equal(edit.value, -5)
   assert.equal(edit.cancel(), 'mixed')
+})
+
+test('number constraints round to multiples of the step before applying inclusive limits', () => {
+  const unit = numberConstraint({min:0,max:1})
+  assert.deepEqual([-.1, .1234, 2].map(unit), [0, .1234, 1])
+  const copies = numberConstraint({min:1, round:'nearest'})
+  assert.deepEqual([-2, 1.6, 3].map(copies), [1,2,3])
+  assert.equal(numberConstraint({round:'floor'})(-1.2), -2)
+  assert.equal(numberConstraint({round:'ceil'})(-1.2), -1)
+  assert.equal(numberConstraint({round:'trunc'})(-.75), 0)
+  assert.equal(numberConstraint({round:'nearest'})(-1.5), -1)
+  assert.equal(numberConstraint({step:.25,max:.8})(.99), .8)
+  assert.equal(numberConstraint({step:.1,round:'floor'})(.3), .1 * 3)
+  assert.equal(numberConstraint({step:.1,round:'ceil'})(.1 * 3), .1 * 3)
+  assert.equal(numberConstraint({step:.1})(.15), .2)
+})
+
+test('invalid constraints, nonfinite results and step overflow are rejected', () => {
+  for (const options of [{min:1,max:0},{min:NaN},{max:Infinity},{step:0},{step:-1},{step:Infinity},{round:'bad'}]) {
+    assert.throws(() => numberConstraint(options), RangeError)
+  }
+  for (const value of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => numberConstraint({max:1})(value), RangeError)
+  }
+  assert.throws(() => numberConstraint({step:.01})(Number.MAX_VALUE), /overflow/)
 })

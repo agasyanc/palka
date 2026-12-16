@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Point, snapDirection } from 'palka/geometry'
-import { autoHandles, moveHandle } from 'palka/bezier'
+import { autoHandles, moveHandle, cubicDerivative, cubicArcLength } from 'palka/bezier'
+import { Motion } from 'palka/motion'
 
 const p = (x=0, y=0) => new Point(x,y)
 const zero = p()
@@ -80,6 +81,21 @@ test('open ends, repeated points, reversals and tiny segments stay finite and lo
   const tiny = autoHandles(p(-1e-200,0),zero,p(1e100,0))
   assert.ok(tiny.incoming.length() > 0 && tiny.incoming.length() < 1e-200)
   assert.ok(Number.isFinite(tiny.outgoing.length()))
+  const flat = Motion.cubic(autoHandles(b,a,a).outgoing,autoHandles(a,a,b).incoming)
+  assert.equal(cubicArcLength(flat.segment(a,a)),0)
+})
+
+test('closed paths join with continuous tangents in centripetal knot time', () => {
+  const points = [p(),p(2,4),p(21,3),p(3,-1)]
+  const at = i => points[(i+points.length)%points.length]
+  const handles = points.map((b,i) => autoHandles(at(i-1),b,at(i+1)))
+  const segments = points.map((b,i) => Motion.cubic(handles[i].outgoing,
+    handles[(i+1)%points.length].incoming).segment(b,at(i+1)))
+  for (let i=0; i<points.length; i++) {
+    const incoming = cubicDerivative(segments[(i+points.length-1)%points.length],1)
+    const outgoing = cubicDerivative(segments[i],0)
+    close(incoming.divide(Math.sqrt(at(i-1).distance(at(i)))),outgoing.divide(Math.sqrt(at(i).distance(at(i+1)))))
+  }
 })
 
 test('invalid inputs never produce handles with nonfinite coordinates', () => {

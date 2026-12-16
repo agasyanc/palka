@@ -3,6 +3,7 @@
 [Palka](../README.md) · [Data and geometry](data.md) · [Scene and rendering](scene.md) · [View and input](view.md)
 
 - [Tools](#tools)
+- [Move tool](#move-tool)
 - [Selection](#selection)
 - [Click selection](#click-selection)
 - [Marquee selection](#marquee-selection)
@@ -53,6 +54,50 @@ the new and previous tools, either of which may be null. Removing the active
 tool restores a held predecessor or falls back to the first available tool.
 Temporary releases are idempotent and can unwind out of order. An explicit
 choice supersedes pending releases, including a click on the held tool itself.
+
+### Move tool
+
+Use `MoveTool` when a press can change selection before a drag. The host chooses
+one plan per press, captures the pointer and supplies input in its own coordinates.
+The [Paths example](../examples/paths.js) uses SVG vertices and handles.
+A timeline could pass time and track number instead.
+
+```js
+import { MoveTool } from 'palka/tools'
+import { TranslateInteraction } from 'palka/transform'
+
+const move = new MoveTool()
+function press(input, id) {
+  move.pointerdown(input, {
+    selection: { selection, target: id, preserveGroup: true,
+      mode: input.shift ? 'toggle' : 'replace' },
+    create(start) {
+      const edit = documentModel.beginMove(selection.items)
+      return new TranslateInteraction({
+        start: start.pointer, threshold: 3,
+        apply: delta => edit.preview(delta),
+        commit: () => edit.commit(),
+        cancel: () => edit.cancel()
+      })
+    }
+  })
+}
+```
+
+Here `selection` implements [click selection](#click-selection). The application
+supplies `documentModel.beginMove` and owns undo. The factory sees the updated
+selection and returns an unstarted interaction. Omit `create` for click-only
+selection. Omit `selection` for a control or a [marquee](#marquee-selection).
+Send each change to `pointerdrag(input)`, including updates from AutoPan or
+modifiers. `current` exposes the interaction and `lastInput` the latest sample.
+
+Call `pointerup()` once, optionally passing a final unprocessed input. The tool
+reads `dragging` before commit and returns `{ dragged }`, or null when idle.
+Keep `dragging` true after crossing the threshold even if the pointer returns.
+For edits without this flag, the second argument supplies a fallback (default
+false). On Escape or lost capture call `cancel()`. Deactivation also cancels.
+Cancellation restores the interaction before the previous selection. A failed
+commit must roll back its own document changes. A second press while active throws.
 
 ### Shape tool
 

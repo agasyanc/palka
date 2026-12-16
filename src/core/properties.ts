@@ -1,3 +1,4 @@
+import { mixNumber } from './mix.js'
 import type { Interaction } from './interaction.js'
 
 function key(id: string): string {
@@ -5,19 +6,43 @@ function key(id: string): string {
   return id
 }
 
+export interface ValueTypeOptions<V> {
+  readonly equals?: (a: V, b: V) => boolean
+  readonly mix?: (from: V, to: V, progress: number) => V
+}
+
 /** Share one type across properties with the same value semantics. */
 export class ValueType<V> {
   readonly id: string
-  constructor(id: string, readonly equals: (a: V, b: V) => boolean = Object.is) {
+  readonly equals: (a: V, b: V) => boolean
+  readonly mix?: (from: V, to: V, progress: number) => V
+
+  constructor(id: string, options: ValueTypeOptions<V> | ((a: V, b: V) => boolean) = {}) {
     this.id = key(id)
+    this.equals = typeof options === 'function' ? options : options.equals ?? Object.is
+    if (typeof options !== 'function') this.mix = options.mix
   }
+
+  // Keep mix directly callable on the standard number type.
+  static readonly number = Object.freeze(Object.assign(new ValueType<number>('number'), { mix: mixNumber }))
+  static readonly boolean = Object.freeze(new ValueType<boolean>('boolean'))
+  static readonly string = Object.freeze(new ValueType<string>('string'))
+}
+
+export interface PropertyOptions<T, V> {
+  /** Pure output rule. The getter and stored values stay untouched. */
+  readonly normalize?: (value: V, target: T) => V
 }
 
 /** A read-only description. The application owns mutations and history. */
 export class Property<T, V> {
   readonly id: string
-  constructor(id: string, readonly type: ValueType<V>, readonly get: (target: T) => V) {
+  readonly normalize?: (value: V, target: T) => V
+
+  constructor(id: string, readonly type: ValueType<V>, readonly get: (target: T) => V,
+    options?: PropertyOptions<T, V>) {
     this.id = key(id)
+    this.normalize = options?.normalize
   }
 }
 
@@ -41,8 +66,8 @@ export class Properties<T> implements Iterable<Entry<T>> {
     this.entries.set(entry.id, entry)
   }
 
-  define<V>(id: string, type: ValueType<V>, get: (target: T) => V): Property<T, V> {
-    const property = new Property(id, type, get)
+  define<V>(id: string, type: ValueType<V>, get: (target: T) => V, options?: PropertyOptions<T, V>): Property<T, V> {
+    const property = new Property(id, type, get, options)
     this.add(property)
     return property
   }

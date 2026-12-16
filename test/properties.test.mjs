@@ -147,3 +147,23 @@ test('one transaction per edit, including rollback when a later target fails', (
   history.redo()
   assert.deepEqual(targets.map(x.get), [4, 8])
 })
+
+test('standard types are stable and custom types support both comparator signatures', () => {
+  for (const id of ['number','string','boolean']) {
+    assert.equal(ValueType[id].id, id)
+    assert.ok(ValueType[id] instanceof ValueType)
+    assert.ok(Object.isFrozen(ValueType[id]))
+    assert.equal(ValueType[id].equals, Object.is)
+  }
+  assert.equal(ValueType.number.mix(10, 30, .25), 15)
+  assert.equal(ValueType.number.mix(10, 30, 1.5), 40)
+  assert.equal(ValueType.number.mix(-1e308, 1e308, .5), 0)
+  const equals = (a,b) => a.x === b.x
+  const mix = (a,b,t) => ({x: a.x + (b.x-a.x)*t})
+  const point = new ValueType('point', {equals, mix})
+  const legacy = new ValueType('point', equals)
+  assert.ok(point.equals({x:1}, {x:1}))
+  assert.equal(legacy.equals, point.equals)
+  assert.equal(legacy.mix, undefined)
+  assert.deepEqual(point.mix({x:1}, {x:3}, .5), {x:2})
+})

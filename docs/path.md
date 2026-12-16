@@ -52,3 +52,142 @@ edge. A contour with fewer than two vertices has no splittable edge.
   on release. On Escape discard the draft or undo its temporary operations
   in reverse order. Keep the same inserted ID for Redo. History, conflicts,
   coordinate rounding and collaboration are owned by the application.
+
+## Moving vertices and handles
+
+Both functions return fields for `path.update(id, fields)`. They accept local
+geometry without requiring an ID, a scene node or a document. Pass a **total
+displacement** in the contour's coordinate system. They do not mutate the
+input. Treat shared, unchanged offsets as read-only.
+
+```js
+import { Path, translateVertex, translateHandle } from 'palka/path'
+import { Point } from 'palka/geometry'
+
+const path = new Path()
+const a = path.add(new Point(20, 40))
+path.update(a.id, {
+  incoming: new Point(-10, 0), outgoing: new Point(20, 0), mode: 'aligned'
+})
+const start = path.vertex(0)
+path.update(a.id, translateVertex(start, new Point(12, 8)))
+const moved = path.vertex(0)
+path.update(a.id, translateHandle(moved, 'outgoing', new Point(-8, 12), {
+  angleStep: Math.PI / 4
+}))
+```
+
+- `translateVertex` keeps the handle offsets by default. With
+  `{ keepHandlesFixed: true }` it holds their absolute positions and sets
+  the mode to `free`. A missing handle remains absent.
+- `translateHandle` moves one existing offset. `angleStep` is in radians
+  and snaps the **resulting handle direction** about the vertex. The
+  default mode comes from the vertex. Override it with `mode: 'free'`
+  to detach, `'aligned'` to retain the other length or `'mirrored'` for
+  symmetry. Moving a missing handle throws. A zero-length handle exists
+  and can be extended. A missing opposite handle is never created.
+- To move a group, take each original vertex once at press time. Resolve
+  constraints on the common displacement before mapping the vertices.
+  Reuse the same originals for every preview, including modifier changes.
+
+```js
+const originals = Array.from({ length: path.size }, (_, i) => path.vertex(i))
+function preview(delta) {
+  path.apply(originals.map(v => ({
+    kind: 'update', id: v.id, fields: translateVertex(v, delta)
+  })))
+}
+```
+
+A batch invalidates geometry once. With independently selected controls,
+give each control one owner for the gesture. A handle already following
+its anchor must not receive the same displacement twice. The host chooses
+how to store snapshots and commands. See the [SVG implementation](../examples/paths.js)
+for one history entry per drag and cancellation that preserves Redo.
+
+## PenTool
+
+`PenTool` turns one press into a preview and a list of `PathChange` values.
+Use one instance per active tool. It holds no document, selected contour,
+renderer or history. This lets a mask editor and a motion path editor
+choose different rules for continuing or closing their contours.
+
+```js
+import { Path, PenTool } from 'palka/path'
+import { Point } from 'palka/geometry'
+
+const path = new Path()
+const first = path.add(new Point(20, 40))
+const pen = new PenTool(3)
+const position = pen.place(new Point(100, 46), first.position, true)
+
+// Press. Supply a stable ID from your document.
+pen.pointerdown(new Point(210, 90), {
+  kind: 'insert', id: 'corner-2', after: first.id, position
+})
+// Move. Draw the preview without appending another vertex.
+pen.pointerdrag(new Point(250, 96), new Point(120, 43), { shift: true })
+console.log(pen.preview.outgoing) // (20, 0)
+// Release. Apply the plan once, or wrap it in a document command.
+path.apply(pen.pointerup())
+```
+
+- Screen positions use logical pixels. The default drag threshold is 3.
+  Positions in the contour use local units. Handles are offsets from the anchor.
+  `place(position, from, shift)` snaps the direction to multiples of 45° with Shift.
+- An insertion with `after: null` goes at the start. A click makes a corner.
+  Dragging pulls mirrored controls. Shift locks the dominant axis.
+  Alt edits only the outgoing control. Each preview uses the initial vertex.
+- To pull handles from an existing anchor, pass `{ kind: 'edit', vertex }`.
+  Set `side` to `'incoming'` or `'outgoing'` to move one control using the vertex mode.
+  Set `close: true` on the opposite endpoint of an open contour to combine
+  closure and any handle update in a single plan. The host resolves hits.
+- `pointerup()` consumes the plan once. `cancel()` and `deactivate()` discard it.
+  If your adapter previews live changes, restore its snapshots on cancel
+  and record the applied commands on release. Applying the plan again would
+  duplicate the edit. End the current press before starting another one.
+
+## Interactive editor
+
+[Open Paths](https://agasyanc.github.io/palka/#paths) · [SVG example](../examples/paths.js)
+
+Run `npm run build` and then `python3 -m http.server 8000` from the repository root.
+Open [the local gallery](http://localhost:8000/#paths).
+
+| Action | How |
+| --- | --- |
+| Draw | Choose **New path**. Click for corners or drag for curves. Shift snaps segments to 45° and pulled handles to an axis. Alt detaches the handle. |
+| Draw with keys | Focus the drawing. Move the pen with arrows, hold Shift for larger steps and press Enter to place a point. |
+| Finish | Click the first vertex to close, or press Escape between points to finish open. During a press Escape discards only that point. Choose **Contour** to revisit another path. |
+| Move a vertex | Drag a square. Shift snaps the displacement to 45° increments. Hold Alt to keep both handles at their original positions. |
+| Select with a box | Start on empty space and drag in either direction. Only anchor centers count. Shift adds and Alt subtracts. Release to keep the selection or press Escape to restore it. |
+| Pan during selection | Choose **Zoom in** and hold a dragged box near an edge. **Fit path** returns to the full view. |
+| Move a group | Shift-click squares to add or remove vertices, or choose **Select all vertices**. Drag a selected vertex or use the arrow buttons. **Clear group** keeps the active vertex. |
+| Edit a tangent | Drag a round handle. Hold Shift for 45° increments or Alt to break alignment. |
+| Insert a vertex | Click the curve or use **Split segment** at parameter 0.5 on the segment following the selected vertex. |
+| Edit the closing edge | Choose **Close path**, then select the last vertex and split its segment. **Open path** removes the closing edge. |
+| Move without dragging | Choose **Vertex** and **Point**. Use the direction buttons or focus the drawing and press an arrow key. Shift + arrow moves ten units. |
+| Cancel a drag | Press Escape. The previous Redo stack remains available. |
+| Undo or redo | Use the buttons or Ctrl/⌘ + Z and Ctrl/⌘ + Shift + Z inside the editor. |
+
+### How the example works
+
+- `createPathEditor()` owns the contours, a `PenTool`, an `InteractionController` and a `History`. The view keeps the selected vertex ID and the selected part. Indices only describe the current order.
+- The pen draws a temporary path during a press. The first point creates a contour in history. Undoing that point also removes its contour.
+- [TranslateInteraction](editing.md#translating-a-selection) measures a three-pixel threshold in screen coordinates. SVG supplies the local pointer separately, so a press near the edge of a marker preserves the grab offset. Keyboard nudges bypass the pointer threshold.
+- An edit drag previews changes relative to the original vertex. On release, `history.record()` stores one command for the entire drag, including the opposite handle. Cancel restores the original fields.
+- Splitting and closing use `history.execute()`. The inverse of a cubic split removes the new vertex and restores the two adjacent handles. Redo reuses the same ID.
+- `path.writeTo()` feeds an SVG adapter. Wider transparent strokes provide hit targets for individual segments. A different renderer can consume the same geometry.
+
+The SVG editor shares one vertex ID adapter between [`SelectionPress`](editing.md#click-selection)
+and [`MarqueeInteraction`](editing.md) from `palka/selection`.
+A plain click narrows a group. Dragging a member keeps the group together.
+Shift-click toggles even the last vertex. Motion up to three screen pixels still
+counts as a click. Once a drag starts, moving back to the start keeps the group
+without creating an undo entry. Escape restores the original group and active point.
+The SVG view converts the pointer to path coordinates on every move and after each
+`AutoPanController` step. The starting corner stays fixed in path coordinates.
+Changing Shift or Alt replays the last pointer against the original selection.
+Only geometry edits enter history. A marquee never changes the path.
+
+The gallery calls `mountPaths(host)` and invokes its returned cleanup function before replacing the view. This disconnects the resize observer, removes event listeners and cancels any active drag.

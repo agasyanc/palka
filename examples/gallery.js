@@ -1,11 +1,22 @@
+import { mountStudio } from './studio/editor.js'
+import { mountMotion } from './motion.js'
 import { mountEditor } from './layers/editor.js'
 import { mountBoard } from './shared.js'
+import { mountPaths } from './paths.js'
 import { mountShapes } from './shapes.js'
 import { mountHistory } from './history.js'
 import { mountMenus } from './menus.js'
 import { mountPopover } from './popover.js'
 
 const examples = {
+  studio: {
+    mount: mountStudio, source: 'studio/editor.js', guide: 'studio.md',
+    intro: 'Drag the camera parts, resize a selection or Alt-drag a copy. Draw with Pen, then press N to edit the curve.'
+  },
+  motion: {
+    mount: mountMotion, source: 'motion.js', guide: 'animation.md#auto-orientation-and-speed-graph',
+    intro: 'Scrub the speed graph or press Play. Compare Travel and Path on the return leg. Stop holds the plane for one second.'
+  },
   menus: {
     mount: mountMenus, source: 'menus.js', guide: 'ui.md#command-menus',
     intro: 'Open Shape or right-click the preview. Use ↑ and ↓ to browse, → to enter Fill and Escape to go back.'
@@ -17,6 +28,10 @@ const examples = {
   layers: {
     mount: mountEditor, source: 'layers/editor.js', guide: 'first-editor.md',
     intro: 'Move a card and open its note. Two canvases, an SVG connector and a native HTML field follow the same camera.'
+  },
+  paths: {
+    mount: mountPaths, source: 'paths.js', guide: 'path.md#interactive-editor',
+    intro: 'Choose New path to draw with the pen. Drag squares and orange handles to reshape a contour, or click a segment to split it.'
   },
   shapes: {
     mount: mountShapes, source: 'shapes.js', guide: 'editing.md#shape-tool',

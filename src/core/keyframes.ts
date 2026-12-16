@@ -1,4 +1,4 @@
-import { Track, type Compose, type Interpolator, type PropertyAddress } from 'palka/animation'
+import { EvaluationContext, SourceIndex, Track, type FrameArguments, type Compose, type Interpolator, type PropertyAddress } from 'palka/animation'
 import { Property, PropertyBinding } from 'palka/properties'
 import { Watcher } from 'palka/events'
 import type { History } from './history.js'
@@ -31,6 +31,12 @@ export type AddKeyframe<C> = <T, V>(
 type Patch = Map<string, StoredTrack | undefined>
 type Draft = Map<string, unknown>
 
+interface Preview {
+  readonly address: StoredTrack['address']
+  sample(time: number): unknown
+  track(): StoredTrack
+}
+
 interface EntryDescriptor {
   readonly key: string
   readonly property: { readonly type: object }
@@ -42,13 +48,15 @@ interface Entry<C> extends EntryDescriptor {
   valid(): boolean
   update(input: C, next: Draft): void
   unchanged(value: unknown): boolean
-  collect(value: unknown, before: Patch, after: Patch): void
+  preview(value: unknown): Preview
 }
 
 /** One document's key mode. Only committed tracks enter history or export. */
 export class KeyframeEditor extends Watcher {
   private readonly index = new Map<string, StoredTrack>()
-  private draft?: { values: Draft, entries: ReadonlyMap<string, EntryDescriptor> }
+  private committed?: SourceIndex
+  private current?: EvaluationContext
+  private draft?: { changes: Map<string, Preview>, sources?: SourceIndex }
   private position = 0
 
   constructor(private readonly history: Pick<History, 'execute'>, tracks: Iterable<StoredTrack> = []) {
@@ -68,6 +76,7 @@ export class KeyframeEditor extends Watcher {
     if (!Number.isFinite(time)) throw new RangeError('Expected finite time')
     if (time === this.position) return
     this.draft = undefined
+    this.current = undefined
     this.position = time
     this.fire('time', time)
   }
@@ -78,23 +87,81 @@ export class KeyframeEditor extends Watcher {
     return track as Track<T, V> | undefined
   }
 
-  read<T, V>(address: PropertyAddress<T, V>, target: T): V {
+  /** Materialize the visible track for overlays. track() remains committed. */
+  previewTrack<T, V>(address: PropertyAddress<T, V>): Track<T, V> | undefined {
+    const preview = this.draft?.changes.get(address.key)
+    if (!preview) return this.track(address)
+    address.checkType(preview.address.property)
+    return preview.track() as Track<T, V>
+  }
+
+  /** Each update derives an immutable replacement from the gesture's original track. */
+  editTrack<T, V, C>(address: PropertyAddress<T, V>,
+    apply: (initial: Track<T, V>, input: C) => Track<T, V>): Interaction<C> | null {
+    if (this.draft) return null
+    const initial = this.track(address)
+    if (!initial) return null
+    const time = this.time
+    const { key, property } = address
+    return this.gesture<C>([{
+      key, property,
+      check: other => address.checkType(other.property),
+      allowed: () => true,
+      valid: () => this.time === time && this.track(address) === initial,
+      update(input, next) {
+        const result = apply(initial, input)
+        if (!(result instanceof Track) || result.address.key !== key) throw new Error('Expected the same track address')
+        address.checkType(result.address.property)
+        next.set(key, result)
+      },
+      unchanged: value => value === initial,
+      preview(value) {
+        const track = value as Track<T, V>
+        return { address, sample: at => track.sample(at), track: () => track }
+      }
+    }])
+  }
+
+  /** Insert on an existing track at the playhead. Never create an override on an inherited channel. */
+  insertKey<T, V>(address: PropertyAddress<T, V>): boolean {
+    return this.updateTrack(address, track => track.insertKey(this.time))
+  }
+
+  /** Commit one outgoing interval edit independently of the playhead. */
+  setInterpolator<T, V>(address: PropertyAddress<T, V>, time: number, interpolator: Interpolator<V>): boolean {
+    return this.updateTrack(address, track => track.withInterpolator(time, interpolator))
+  }
+
+  private updateTrack<T, V>(address: PropertyAddress<T, V>, update: (track: Track<T, V>) => Track<T, V>): boolean {
+    if (this.draft) return false
     const track = this.track(address)
-    if (this.draft?.values.has(address.key)) {
-      address.checkType(this.draft.entries.get(address.key)!.property)
-      return this.draft.values.get(address.key) as V
-    }
-    return track ? track.sample(this.time) : address.inherit(this, target)
+    if (!track) return false
+    const next = update(track)
+    if (next === track) return false
+    this.record(new Map([[address.key, track]]), new Map([[address.key, next]]))
+    return true
+  }
+
+  /** Capture the current gesture. Expressions belong to the view, never to the keys. */
+  frame<E = undefined>(...options: FrameArguments<E>): EvaluationContext<E> {
+    const committed = this.committed ??= new SourceIndex(this.tracks)
+    const draft = this.draft
+    const sources = draft?.changes.size
+      ? draft.sources ??= new SourceIndex(draft.changes.values(), committed)
+      : committed
+    return new EvaluationContext<E>(this.time, sources, ...options)
+  }
+
+  private get raw(): EvaluationContext {
+    return this.current ??= this.frame()
+  }
+
+  read<T, V>(address: PropertyAddress<T, V>, target: T): V {
+    return this.raw.base(address, target)
   }
 
   compose<T, V>(address: PropertyAddress<T, V>, target: T, assemble: Compose<V>): V {
-    if (address.channel !== undefined) throw new Error('Expected a whole property')
-    const base = this.read(address, target)
-    return assemble(base, channel => {
-      const part = channel.address(address)
-      return this.draft?.values.has(part.key) || this.index.has(part.key)
-        ? this.read(part, target) : channel.get(base)
-    })
+    return this.raw.compose(address, target, assemble)
   }
 
   bind<T, V, C = V>(property: Property<T, V>, targets: () => readonly T[], options: KeyframeOptions<T, V, C>): PropertyBinding<T, V, C> {
@@ -139,7 +206,7 @@ export class KeyframeEditor extends Watcher {
     const { key, property } = address
     const track = this.track(address)
     const time = this.time
-    const initial = track ? track.sample(time) : address.inherit(this, target)
+    const initial = this.raw.base(address, target)
     const interpolator = rules?.interpolator
     return {
       key, property,
@@ -154,11 +221,18 @@ export class KeyframeEditor extends Watcher {
         next.set(key, value)
       },
       unchanged: value => property.type.equals(initial, value as V),
-      collect(sample, before, after) {
+      preview(sample) {
         const value = sample as V
-        before.set(key, track)
-        after.set(key, track ? track.withKey(time, value) :
-          new Track(address, [{ time, value }], interpolator))
+        // At the edit time the key is exact. Materialize a track only for
+        // a different time (e.g. a delayed dependency) or on commit.
+        let result: StoredTrack | undefined
+        const materialize = () => result ??= track ? track.withKey(time, value) :
+          new Track(address, [{ time, value }], interpolator)
+        return {
+          address,
+          sample: at => at === time ? value : materialize().sample(at),
+          track: materialize
+        }
       }
     }
   }
@@ -170,12 +244,13 @@ export class KeyframeEditor extends Watcher {
       if (first) first.check(entry)
       else unique.set(entry.key, entry)
     }
-    const draft = { values: new Map<string, unknown>(), entries: unique }
+    const draft: NonNullable<typeof this.draft> = { changes: new Map() }
     const valid = () => entries.every(entry => entry.allowed() && entry.valid())
     const cancel = () => {
       if (this.draft !== draft) return
       this.draft = undefined
-      if (draft.values.size) this.fire('preview')
+      this.current = undefined
+      if (draft.changes.size) this.fire('preview')
     }
     return {
       begin: () => {
@@ -190,10 +265,14 @@ export class KeyframeEditor extends Watcher {
         if (this.draft !== draft) return
         // An unchanged untracked channel must inherit the parent's new value,
         // exactly as it will after commit. Compare only after checking aliases.
+        const changes = new Map<string, Preview>()
         for (const [key, value] of next) {
-          if (unique.get(key)!.unchanged(value)) next.delete(key)
+          const entry = unique.get(key)!
+          if (!entry.unchanged(value)) changes.set(key, entry.preview(value))
         }
-        draft.values = next
+        draft.changes = changes
+        draft.sources = undefined
+        this.current = undefined
         this.fire('preview')
       },
       cancel,
@@ -202,7 +281,10 @@ export class KeyframeEditor extends Watcher {
         try {
           if (!valid()) return
           const before: Patch = new Map(), after: Patch = new Map()
-          for (const [key, value] of draft.values) unique.get(key)!.collect(value, before, after)
+          for (const [key, preview] of draft.changes) {
+            before.set(key, this.index.get(key))
+            after.set(key, preview.track())
+          }
           if (after.size) this.record(before, after)
         } finally { cancel() }
       }
@@ -212,6 +294,8 @@ export class KeyframeEditor extends Watcher {
   private record(before: Patch, after: Patch): void {
     const replace = (patch: Patch) => {
       this.draft = undefined
+      this.current = undefined
+      this.committed = undefined
       for (const [key, track] of patch) {
         if (track) this.index.set(key, track)
         else this.index.delete(key)

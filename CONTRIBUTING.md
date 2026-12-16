@@ -1,6 +1,7 @@
 # Contributing to Palka
 
-Use Node.js 22 or 24. From a checkout run `npm ci`, `npm test` and
+Use Node.js 22 or 24. From a checkout run `npm ci`, `npm test`,
+`npm run test:ui` (requires Google Chrome) and
 `npm run check:package`. Serve the repository root with
 `python3 -m http.server 8080 --bind 127.0.0.1` to try the gallery.
 

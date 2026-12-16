@@ -1,6 +1,60 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
+
+### Upgrading from 1.3
+
+For a hand-written [browser import map](docs/view.md#import-map), add
+`palka/hit` when using `palka/gizmo` and `palka/geometry` when using
+`palka/selection` or `palka/tools`. Serve all files from the same version.
+The scoped npm package resolves these imports internally.
+
+### Editing and hit testing
+
+- Build contours with [PathVertex and path edits](docs/path.md). Try drawing, splitting and moving points in [Paths](docs/path.md#interactive-editor).
+- Use [HandTool](docs/view.md#hand-tool), [ShapeTool](docs/editing.md#shape-tool) and [PenTool](docs/path.md#pentool) with your own storage. Compare parametric shapes and editable contours in Shapes.
+- Reuse TranslateInteraction, MarqueeInteraction and SelectionPress independently of MoveTool.
+- Compose ordered hit tests with HitGroup and return typed [scene hits](docs/scene.md) including segment parameters.
+
+- Edit path vertices and handles in [Studio](docs/studio.md#try-a-complete-edit). Hover, resize, snap and duplicate selections. Click-created shapes appear on release.
+
+- Add [MoveTool](docs/editing.md#move-tool) for selection and drag gestures. Try it in Paths and the new [Studio editor](docs/studio.md).
+
+- Add [SpatialIndex.findLast](docs/data.md#spatial-queries) for reverse-order spatial searches with early exit and typed results.
+
+- Resolve [Registry](docs/scene.md#registry) services with one table lookup per prototype. Defaults and overrides keep their existing precedence and release behavior.
+
+### Properties and animation
+
+- Explore [auto-orientation and a synchronized speed graph](docs/animation.md#auto-orientation-and-speed-graph) in the Motion gallery example.
+
+- Add [optional interpolator derivatives](docs/animation.md#optional-interpolator-derivatives). [Velocity](docs/animation.md#sample-velocity) now defaults to `auto`. Choose `numeric` for the previous estimate or `analytic` to disable numerical fallback.
+
+- [Estimate 2D velocity](docs/animation.md#sample-velocity) with `velocityAt` for position tracks and custom samplers, including one-sided limits at Hold jumps and corners.
+
+- Compute [cubic tangents](docs/data.md#cubic-tangents) and [motion derivatives](docs/animation.md#direction-and-velocity) with `cubicTangent`, `Curve.derivative`, `CubicMotion.tangent` and `CubicMotion.derivative`.
+
+- [Drag spatial and temporal handles](docs/animation.md#drag-spatial-and-temporal-handles) with the optional `animation-handles` entry. Preview linked intervals and undo both in one step.
+
+- [Edit split motion paths](docs/animation.md#edit-one-side-of-a-split) with `CubicMotion.split`, optional `Interpolator.split`, immutable `Track.withInterpolator` and undoable `KeyframeEditor.setInterpolator`.
+
+- [Edit Bézier handles](docs/data.md#editing-handles) with free, aligned or mirrored movement and compute [automatic tangents](docs/data.md#automatic-handles) for open and closed paths.
+
+- Sample [spatial motion](docs/animation.md#spatial-motion) by distance or Bézier parameter with optional `palka/motion`. Reuse [arc length tables](docs/data.md#arc-length-tables) from `palka/bezier`.
+
+- [Insert keys without changing motion](docs/animation.md#insert-a-key-without-changing-motion) with `Track.insertKey` and undoable `KeyframeEditor.insertKey`. Persist optional `key.domain` for restricted intervals.
+
+- [Shape interval timing with Curve](docs/animation.md#curves-and-easing) using easing presets, cubic Bézier controls or a custom function. Hold bypasses easing and numeric overshoot reaches expressions.
+
+- [Constrain property and channel outputs](docs/animation.md#normalization-order) after formulas. Use [numberConstraint](docs/properties.md#output-constraints-and-rounding) for bounds, steps and rounding.
+
+- [Choose interpolation by value type](docs/animation.md#choosing-an-interpolator) with optional `ValueType.mix`. Shared `number`, `boolean` and `string` types provide linear or Hold defaults. Existing types without a mixer keep Hold.
+
+- [Preview key edits with expressions](docs/animation.md#preview-with-expressions) using `KeyframeEditor.frame()`. History retains the original key values.
+
+- Apply [expressions](docs/animation.md#expressions-and-base-values) to properties and channels. Read their original inputs with `EvaluationContext.base()`.
+
+- Combine tracks with [custom sources and typed frame inputs](docs/animation.md#custom-sources-and-frame-inputs) in EvaluationContext.
 
 - Use [KeyframeEditor.edit](docs/animation.md#one-gesture-for-several-tracks) to preview and commit multiple typed tracks as one undoable gesture.
 

@@ -1,7 +1,8 @@
+import { numberConstraint } from 'palka/number'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Property, ValueType } from 'palka/properties'
-import { EvaluationContext, Interpolator, PropertyAddress, PropertyChannel, Track } from 'palka/animation'
+import { EvaluationContext, Expression, Interpolator, PropertyAddress, PropertyChannel, Track } from 'palka/animation'
 import { Color } from 'palka/color'
 import { KeyframeEditor } from 'palka/keyframes'
 import { InteractionController } from 'palka/interaction'
@@ -276,4 +277,99 @@ test('duplicate writes must agree on type and value', () => {
   assert.equal([...editor.tracks].length,1)
   history.undo()
   assert.equal(history.canUndo,false)
+})
+
+test('whole expression precedes channel inheritance, channel tracks and channel expressions', () => {
+  const part = x.address(whole)
+  const expressions = [
+    new Expression(whole, p => ({ x: p.x * 2, y: p.y * 2 })),
+    new Expression(part, value => value + 10)
+  ]
+  const a = new EvaluationContext(1, [motion], { expressions })
+  assert.deepEqual(a.base(whole, item), {x:20, y:35})
+  assert.deepEqual(a.read(whole, item), {x:40, y:70})
+  assert.equal(a.base(part, item), 40)
+  assert.deepEqual(view(a), {x:50, y:70})
+  const b = new EvaluationContext(1, [motion, horizontal], { expressions })
+  assert.equal(b.base(part, item), 0)
+  assert.deepEqual(view(b), {x:10, y:70})
+  assert.deepEqual(view(b.at(2)), {x:15, y:160})
+  assert.deepEqual(view(new EvaluationContext(1, [], { expressions })), {x:12, y:4})
+  assert.deepEqual(item.position, {x:1, y:2})
+})
+
+test('a channel expression reading its own composed value is a cycle', () => {
+  const expression = new Expression(x.address(whole), (_, ctx) => view(ctx).x)
+  const frame = new EvaluationContext(0, [], { expressions: [expression] })
+  assert.throws(() => view(frame), /Circular/)
+  assert.equal(frame.base(x.address(whole), item), 1)
+})
+
+test('frames compose a new X track and point atomically without baking either formula into history', () => {
+  const { editor, history, controller, drag, part } = dragFixture([motion])
+  const options = { expressions: [
+    new Expression(whole, p => ({ x: p.x, y: p.y * 2 })),
+    new Expression(part, (v, ctx) => v + ctx.read(y.address(whole), item))
+  ] }
+  const render = () => view(editor.frame(options))
+  assert.deepEqual(render(), {x:90, y:70})
+  controller.begin(drag())
+  controller.update({x:10, y:5})
+  const saved = editor.frame(options)
+  assert.deepEqual(view(saved), {x:110, y:80})
+  assert.deepEqual(view(editor), {x:30, y:40})
+  controller.update({x:0, y:0})
+  assert.deepEqual(render(), {x:90, y:70})
+  controller.cancel()
+  assert.equal(history.canUndo, false)
+  controller.begin(drag())
+  controller.update({x:10, y:5})
+  controller.commit()
+  assert.equal(editor.track(part).sample(1), 30)
+  assert.equal(editor.track(whole).sample(1).y, 40)
+  assert.deepEqual(render(), {x:110, y:80})
+  history.undo()
+  assert.equal(editor.track(part), undefined)
+  assert.deepEqual(render(), {x:90, y:70})
+  history.redo()
+  assert.deepEqual(render(), view(saved))
+})
+
+test('whole and channel select independent type defaults before applying expressions', () => {
+  const vector = new ValueType('vector', {
+    mix: (a, b, t) => ({x:a.x, y:ValueType.number.mix(a.y,b.y,t*t)})
+  })
+  const pos = new PropertyAddress('shape', new Property('position', vector, p => p.position))
+  const axis = new PropertyChannel('x', ValueType.number, p => p.x).address(pos)
+  const path = new Track(pos, [{time:0,value:{x:1,y:0}}, {time:2,value:{x:2,y:100}}])
+  const part = new Track(axis, [{time:0,value:0}, {time:2,value:10}])
+  const frame = new EvaluationContext(1, [path, part], {
+    expressions: [new Expression(axis, v => v + 1)]
+  })
+  const horizontal = new PropertyChannel('x', ValueType.number, p => p.x)
+  assert.deepEqual(frame.compose(pos, item, (p, read) => ({...p,x:read(horizontal)})), {x:6,y:25})
+  assert.equal(frame.base(axis, item), 5)
+})
+
+test('channel inherits full precision and the whole constraint sees the assembled result once', () => {
+  const calls = []
+  const pos = new PropertyAddress('node', new Property('pos', point, p => p.position, {
+    normalize(p) { calls.push(p); return {x:Math.min(p.x,p.y), y:Math.round(p.y)} }
+  }))
+  const axis = new PropertyChannel('x', ValueType.number, p => p.x, {normalize:Math.round})
+  const part = axis.address(pos)
+  const options = {expressions:[
+    new Expression(pos, () => ({x:1.6,y:1.2})),
+    new Expression(part, value => value * 2)
+  ]}
+  const vertical = line(y.address(pos), 2, 6)
+  const frame = new EvaluationContext(1, [vertical], options)
+  const combine = ctx => ctx.compose(pos,item,(_,read) => ({x:read(axis), y:read(y)}))
+  assert.equal(frame.base(part,item), 1.6)
+  assert.equal(frame.read(part,item), 3)
+  assert.deepEqual(combine(frame), {x:3,y:4})
+  assert.deepEqual(calls, [{x:3,y:4}])
+  assert.deepEqual(frame.read(pos,item), {x:1.2,y:1})
+  assert.deepEqual(combine(new EvaluationContext(1,[vertical,line(part,2,4)],options)), {x:4,y:4})
+  assert.deepEqual(new EvaluationContext(0).compose(pos,item,assert.fail), {x:1,y:2})
 })
