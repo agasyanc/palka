@@ -7,6 +7,7 @@
 - [Operation targets](#operation-targets)
 - [Interactions](#interactions)
 - [Transform interactions](#transform-interactions)
+- [Translating a selection](#translating-a-selection)
 - [Interactive transforms](#interactive-transforms)
 - [Transform controls](#transform-controls)
 - [History](#history)
@@ -241,6 +242,56 @@ Returning `undefined` skips an update. Zero is a valid result. The optional
 runs after each application. Use the controller to cancel failed setup or
 updates. The session's optional `dispose` runs after commit or cancellation,
 including when either throws. A failed commit must handle its own recovery.
+
+## Translating a selection
+
+Use `TranslateInteraction` from `palka/transform` for one drag of a vertex,
+a handle or a collection of objects. Start and pointer must share a coordinate
+system. Apply the **total** displacement to the initial positions on every
+sample. This avoids drift when the pointer returns or a modifier changes.
+
+```js
+import { Point, snapDirection } from 'palka/geometry'
+import { InteractionController } from 'palka/interaction'
+import { TranslateInteraction } from 'palka/transform'
+
+const object = { position: new Point(100, 50) }
+const initial = object.position.copy()
+const drag = new InteractionController()
+const zoom = 2
+const move = new TranslateInteraction({
+  start: new Point(12, 8),
+  threshold: 3,
+  screenDistance: delta => delta.length() * zoom,
+  constrain: (delta, input) => input.shift ? snapDirection(delta, Math.PI / 4) : delta,
+  snap: (delta, input) => input.alt ? delta : delta.rounded(),
+  apply(delta) { object.position = initial.add(delta) },
+  commit() { /* record a change here if the position changed */ },
+  cancel() { object.position = initial }
+})
+drag.begin(move)
+drag.update({ pointer: new Point(36, 15), shift: true }) // position (125, 50)
+drag.update({ pointer: new Point(36, 15), shift: false }) // position (124, 57)
+drag.cancel() // position (100, 50)
+```
+
+- The threshold defaults to 3 in pointer units. Movement must exceed it once per gesture.
+  Pass `threshold: 0` for keyboard steps. A press without movement still
+  finishes the session, so only record a real change.
+- With a moving camera, pass screen distance from the press as an extra input
+  field and read it in `screenDistance(delta, input)`. Use logical pixels,
+  independent of device density. Once `move.dragging` is true, AutoPan can
+  resend the same screen position with a fresh world pointer. A return to
+  the origin is a valid update. Send the final position before committing.
+- The first accepted sample runs `beforeFirstApply` once. Prepare clones
+  or other structural edits there. Each accepted sample then runs
+  `constrain → snap → apply → updated`. All three displacement callbacks
+  receive the input, including application-specific fields. The editor
+  chooses what Shift and Alt mean. For handles, constrain the direction
+  from the vertex to the handle before applying the edit.
+- Use `InteractionController.cancel()` on Escape or teardown. Restore the
+  preview and any provisional copies in `cancel`. Release guides and caches
+  in `dispose`. See [Paths](../examples/paths.js) for SVG input and Undo/Redo.
 
 ## Interactive transforms
 
