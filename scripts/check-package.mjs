@@ -65,6 +65,23 @@ try {
     if (false) new Track(horizontal.address(whole), [{time: 0, value: 'bad'}])
     // @ts-expect-error the assembler must return a point
     if (false) pos.compose(whole, card, (_, read) => read(horizontal))
+    const move = editor.edit<Point>(add => {
+      add(whole, card, (start, delta) => ({x: start.x, y: start.y + delta.y}))
+      add(horizontal.address(whole), card, (start, delta) => start + delta.x)
+      // @ts-expect-error a channel update must return a number
+      if (false) add(horizontal.address(whole), card, (_, delta) => delta)
+      // @ts-expect-error a position update must return a point
+      if (false) add(whole, card, (_, delta) => delta.x)
+      // @ts-expect-error an unrelated target cannot supply the base position
+      if (false) add(whole, {opacity:1}, start => start)
+    })
+    const drag = new KeyController<Point>()
+    drag.begin(move!)
+    drag.update({x: 4, y: 7})
+    drag.commit()
+    if (editor.read(whole, card).y !== 9 || editor.read(horizontal.address(whole), card) !== 5) throw Error('Drag')
+    keyHistory.undo()
+    if (editor.track(whole) || editor.track(horizontal.address(whole))) throw Error('Drag undo')
     const photo = { opacity: 0.3 }
     const field = editor.bind(opacity, () => [photo], {
       address: () => address,

@@ -263,3 +263,81 @@ history.redo() // 25 and 7 again
   value creates a single-key track, which holds that value for **all** times.
   Include an earlier key if you want a transition. Undo removes the new track.
   Saving tracks and choosing how to address document objects remain application tasks.
+
+## One gesture for several tracks
+
+Use `editor.bind` for one property across a selection. Use `editor.edit<Input>`
+when a gesture needs several value types or different operations per address.
+Each call to `add(address, target, apply, rules?)` infers the target and return
+type from that address. All writes receive the same input.
+
+Here a point track controls the path and an existing scalar track overrides X.
+The drag changes the visible X through its own track and the Y through the
+point track. Writing only the point would leave the visible X unchanged.
+
+```ts
+import { Property, ValueType } from 'palka/properties'
+import { Interpolator, PropertyAddress, PropertyChannel, Track,
+  type Compose } from 'palka/animation'
+import { KeyframeEditor } from 'palka/keyframes'
+import { InteractionController } from 'palka/interaction'
+import { History } from 'palka/history'
+
+type Point = { x: number, y: number }
+const point = new ValueType<Point>('point', (a, b) => a.x === b.x && a.y === b.y)
+const position = new Property('position', point, (card: { position: Point }) => card.position)
+const whole = new PropertyAddress('card', position)
+const x = new PropertyChannel('x', new ValueType<number>('number'), (p: Point) => p.x)
+const part = x.address(whole)
+const card = { position: { x: 2, y: 3 } }
+const motion = new Track(whole, [
+  { time: 0, value: { x: 10, y: 20 } },
+  { time: 2, value: { x: 30, y: 50 } }
+], new Interpolator<Point>((a, b, t) => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t
+})))
+const horizontal = new Track(part, [
+  { time: 0, value: -10 }, { time: 2, value: 10 }
+], Interpolator.linear)
+
+const history = new History()
+const editor = new KeyframeEditor(history, [motion, horizontal])
+editor.seek(1)
+const assemble: Compose<Point> = (base, read) => ({ x: read(x), y: base.y })
+const visible = () => editor.compose(whole, card, assemble)
+const gesture = new InteractionController<Point>()
+const move = editor.edit<Point>(add => {
+  add(whole, card, (start, delta) => ({ x: start.x, y: start.y + delta.y }))
+  add(part, card, (start, delta) => start + delta.x)
+})
+if (move) {
+  gesture.begin(move)
+  gesture.update({ x: 10, y: 10 })
+  gesture.update({ x: 90, y: 65 })
+  visible()                // { x: 90, y: 100 }
+  editor.read(whole, card) // { x: 20, y: 100 }
+  gesture.commit()
+  history.undo()           // both tracks restored, visible position (0, 35)
+  history.redo()           // visible position (90, 100)
+}
+```
+
+- Declare writes synchronously at gesture start. Return early if `edit` returns
+  null for an empty plan, locked target or another active gesture. Each write
+  accepts optional `canEdit` and `interpolator` rules as in a field binding.
+  Check target membership in `canEdit` if an object can disappear mid-drag.
+- Every update uses values from the original time. Each handler receives
+  `(initial, input, target)`. Keep it pure. Send absolute displacement from the
+  press. The editor publishes one preview after all handlers succeed.
+- Call `gesture.cancel()` on Escape. Seeking, losing permission on one target
+  or a failed update through InteractionController discards the entire draft.
+  Duplicate writes must agree on type and value. Commit replaces all changed
+  tracks in one history command. Unchanged tracks retain their original curves.
+- With reference equality, return the original object for an unchanged point.
+  Alternatively use a structural comparator as above. An X-only movement
+  should never split the point curve unnecessarily.
+- Your tool chooses the destination tracks. If X has no separate track and the
+  intention is to keep both coordinates together, add just the whole position
+  and update both components. Creating the first X key explicitly takes over
+  that channel for all times.

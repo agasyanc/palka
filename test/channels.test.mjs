@@ -128,3 +128,152 @@ test('keyframe preview inherits animated X, cancel, commit and undo leave the po
   history.redo()
   assert.deepEqual(view(editor),{x:0,y:35})
 })
+
+function dragFixture(tracks = [motion, horizontal]) {
+  const history = new History()
+  const editor = new KeyframeEditor(history, tracks)
+  editor.seek(1)
+  const controller = new InteractionController()
+  const part = x.address(whole)
+  const drag = (rules = {}) => editor.edit(add => {
+    add(whole, item, (p, d) => d.y === 0 ? p : {x:p.x, y:p.y+d.y})
+    add(part, item, (n, d) => n + d.x, rules)
+  })
+  return { editor, history, controller, drag, part }
+}
+
+test('one drag previews point and scalar atomically and commits one reversible command', () => {
+  const { editor, history, controller, drag, part } = dragFixture()
+  const events = []
+  for (const event of ['preview','change']) editor.watch(event, () => events.push([event, view(editor)]))
+  controller.begin(drag())
+  controller.update({x:10,y:15})
+  controller.update({x:90,y:65})
+  assert.deepEqual(view(editor), {x:90,y:100})
+  assert.deepEqual(editor.read(whole,item), {x:20,y:100})
+  assert.deepEqual([...editor.tracks],[motion,horizontal])
+  assert.equal(history.canUndo,false)
+  controller.cancel()
+  assert.deepEqual(view(editor), {x:0,y:35})
+  assert.equal(history.canUndo,false)
+  assert.deepEqual(events, [
+    ['preview',{x:10,y:50}], ['preview',{x:90,y:100}], ['preview',{x:0,y:35}]
+  ])
+
+  events.length = 0
+  controller.begin(drag())
+  controller.update({x:90,y:65})
+  controller.commit()
+  const committed = new EvaluationContext(1, editor.tracks)
+  assert.deepEqual(view(committed), {x:90,y:100})
+  assert.deepEqual(editor.track(whole).sample(1),{x:20,y:100})
+  assert.equal(editor.track(part).sample(1),90)
+  assert.equal(history.undo(),true)
+  assert.equal(history.canUndo,false)
+  assert.equal(editor.track(whole),motion)
+  assert.equal(editor.track(part),horizontal)
+  assert.deepEqual(view(committed), {x:90,y:100})
+  assert.equal(history.redo(),true)
+  assert.deepEqual(events, [
+    ['preview',{x:90,y:100}], ['change',{x:90,y:100}],
+    ['change',{x:0,y:35}], ['change',{x:90,y:100}]
+  ])
+  assert.deepEqual(item.position,{x:1,y:2})
+})
+
+test('X-only movement preserves curved Y and a no-op preserves redo', () => {
+  const { editor, history, controller, drag } = dragFixture()
+  controller.begin(drag())
+  controller.update({x:90,y:25})
+  controller.update({x:90,y:0})
+  controller.commit()
+  assert.equal(editor.track(whole),motion)
+  assert.equal(view(new EvaluationContext(1.5,editor.tracks)).y,53.75)
+  history.undo()
+  controller.begin(drag())
+  controller.update({x:0,y:0})
+  controller.commit()
+  assert.equal(history.canRedo,true)
+})
+
+test('new channel starts at the animated parent and disappears with the same undo', () => {
+  const { editor, history, controller, drag, part } = dragFixture([motion])
+  controller.begin(drag({interpolator:Interpolator.linear}))
+  controller.update({x:4,y:3})
+  assert.deepEqual(view(editor),{x:24,y:38})
+  controller.commit()
+  assert.equal(editor.track(part).interpolator, Interpolator.linear)
+  history.undo()
+  assert.equal(editor.track(part),undefined)
+  assert.equal(editor.track(whole),motion)
+  assert.equal(history.canUndo,false)
+})
+
+test('an unchanged, untracked channel does not mask a simultaneous whole preview', () => {
+  const { editor, controller, part } = dragFixture([motion])
+  controller.begin(editor.edit(add => {
+    add(part,item,n => n)
+    add(whole,item,() => ({x:88,y:55}))
+  }))
+  controller.update(null)
+  assert.deepEqual(view(editor), {x:88,y:55})
+  controller.commit()
+  assert.deepEqual(view(editor), {x:88,y:55})
+  assert.equal(editor.track(part),undefined)
+})
+
+test('a late lock, a seek and an exception in the second write leave no partial patch', () => {
+  const { editor, history, controller, drag, part } = dragFixture()
+  let locked = true
+  const rules = {canEdit: () => !locked}
+  assert.equal(editor.edit(() => {}),null)
+  assert.equal(drag(rules),null)
+  locked = false
+  controller.begin(drag(rules))
+  controller.update({x:1,y:1})
+  locked = true
+  controller.commit()
+  assert.deepEqual(view(editor), {x:0,y:35})
+  controller.begin(drag())
+  controller.update({x:1,y:1})
+  editor.seek(2)
+  controller.commit()
+  assert.deepEqual(view(editor), {x:5,y:80})
+  editor.seek(1)
+  controller.begin(editor.edit(add => {
+    add(whole,item,() => ({x:1,y:1}))
+    add(part,item,(v,fail) => {
+      if (fail) throw Error('Rejected X')
+      return v+1
+    })
+  }))
+  controller.update(false)
+  assert.throws(() => controller.update(true), /Rejected X/)
+  assert.deepEqual(view(editor),{x:0,y:35})
+  assert.equal(history.canUndo,false)
+  assert.deepEqual([...editor.tracks],[motion,horizontal])
+})
+
+test('duplicate writes must agree on type and value', () => {
+  const { editor, history, controller, part } = dragFixture([])
+  const wrong = new PropertyChannel('x',new ValueType('other'),p=>p.x)
+  assert.throws(() => editor.edit(add => {
+    add(part,item,() => 3)
+    add(wrong.address(whole),item,() => 3)
+  }), /type mismatch/)
+  controller.begin(editor.edit(add => {
+    add(part,item,() => 3)
+    add(part,item,() => 4)
+  }))
+  assert.throws(() => controller.update(null), /Conflicting/)
+  assert.equal(history.canUndo,false)
+  controller.begin(editor.edit(add => {
+    add(part,item,() => 3)
+    add(part,item,() => 3)
+  }))
+  controller.update(null)
+  controller.commit()
+  assert.equal([...editor.tracks].length,1)
+  history.undo()
+  assert.equal(history.canUndo,false)
+})

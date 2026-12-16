@@ -11,20 +11,44 @@ interface StoredTrack {
   sample(time: number): unknown
 }
 
-export interface KeyframeOptions<T, V, C> {
-  address(target: T): PropertyAddress<T, V>
-  apply(initial: V, input: C, target: T): V
+export interface KeyframeRules<T, V> {
   canEdit?(target: T): boolean
   /** Default for newly created tracks. Existing tracks keep their own rules. */
   interpolator?: Interpolator<V>
 }
 
+export interface KeyframeOptions<T, V, C> extends KeyframeRules<T, V> {
+  address(target: T): PropertyAddress<T, V>
+  apply(initial: V, input: C, target: T): V
+}
+
+/** Each entry infers its own target and value type, sharing only the gesture input. */
+export type AddKeyframe<C> = <T, V>(
+  address: PropertyAddress<T, V>, target: T,
+  apply: (initial: V, input: C, target: T) => V, rules?: KeyframeRules<T, V>
+) => void
+
 type Patch = Map<string, StoredTrack | undefined>
+type Draft = Map<string, unknown>
+
+interface EntryDescriptor {
+  readonly key: string
+  readonly property: { readonly type: object }
+}
+
+interface Entry<C> extends EntryDescriptor {
+  check(other: EntryDescriptor): void
+  allowed(): boolean
+  valid(): boolean
+  update(input: C, next: Draft): void
+  unchanged(value: unknown): boolean
+  collect(value: unknown, before: Patch, after: Patch): void
+}
 
 /** One document's key mode. Only committed tracks enter history or export. */
 export class KeyframeEditor extends Watcher {
   private readonly index = new Map<string, StoredTrack>()
-  private draft?: Map<string, unknown>
+  private draft?: { values: Draft, entries: ReadonlyMap<string, EntryDescriptor> }
   private position = 0
 
   constructor(private readonly history: Pick<History, 'execute'>, tracks: Iterable<StoredTrack> = []) {
@@ -56,7 +80,10 @@ export class KeyframeEditor extends Watcher {
 
   read<T, V>(address: PropertyAddress<T, V>, target: T): V {
     const track = this.track(address)
-    if (this.draft?.has(address.key)) return this.draft.get(address.key) as V
+    if (this.draft?.values.has(address.key)) {
+      address.checkType(this.draft.entries.get(address.key)!.property)
+      return this.draft.values.get(address.key) as V
+    }
     return track ? track.sample(this.time) : address.inherit(this, target)
   }
 
@@ -65,7 +92,7 @@ export class KeyframeEditor extends Watcher {
     const base = this.read(address, target)
     return assemble(base, channel => {
       const part = channel.address(address)
-      return this.draft?.has(part.key) || this.index.has(part.key)
+      return this.draft?.values.has(part.key) || this.index.has(part.key)
         ? this.read(part, target) : channel.get(base)
     })
   }
@@ -80,26 +107,75 @@ export class KeyframeEditor extends Watcher {
     const allowed = (items: readonly T[]) => items.every(item => options.canEdit?.(item) ?? true)
     return new PropertyBinding(view, targets, {
       canEdit: allowed,
-      edit: items => this.edit(items, options, address, allowed)
+      edit: items => this.gesture(items.map(target => {
+        const at = address(target)
+        return this.entry<C, T, V>(at, target, (start, input) => options.apply(start, input, target),
+          options, () => address(target).key === at.key)
+      }))
     })
   }
 
-  private edit<T, V, C>(items: readonly T[], options: KeyframeOptions<T, V, C>,
-    resolve: (target: T) => PropertyAddress<T, V>, allowed: (items: readonly T[]) => boolean): Interaction<C> {
+  /** Declare all writes synchronously. An empty or locked plan cannot start. */
+  edit<C>(plan: (add: AddKeyframe<C>) => void): Interaction<C> | null {
+    if (this.draft) return null
+    const entries: Entry<C>[] = []
+    let open = true, blocked = false
+    try {
+      plan((address, target, apply, rules) => {
+        if (!open) throw new Error('Keyframe plan already closed')
+        if (rules?.canEdit && !rules.canEdit(target)) blocked = true
+        if (!blocked) entries.push(this.entry(address, target, apply, rules))
+      })
+    } finally { open = false }
+    if (blocked || !entries.length) return null
+    return this.gesture(entries)
+  }
+
+  // Keep the address, initial value and update function typed together. Only
+  // the heterogeneous draft erases V, after checking aliases for compatibility.
+  private entry<C, T, V>(address: PropertyAddress<T, V>, target: T,
+    apply: (initial: V, input: C, target: T) => V, rules?: KeyframeRules<T, V>,
+    sameAddress?: () => boolean): Entry<C> {
+    const { key, property } = address
+    const track = this.track(address)
     const time = this.time
-    const entries = items.map(target => {
-      const address = resolve(target)
-      const track = this.track(address)
-      const initial = track ? track.sample(time) : address.inherit(this, target)
-      return { target, address, initial, track }
-    })
-    let draft = new Map<string, V>()
-    const valid = () => this.time === time && allowed(items) && entries.every(({ address, target, track }) =>
-      resolve(target).key === address.key && this.track(address) === track)
+    const initial = track ? track.sample(time) : address.inherit(this, target)
+    const interpolator = rules?.interpolator
+    return {
+      key, property,
+      check: other => address.checkType(other.property),
+      allowed: () => rules?.canEdit?.(target) ?? true,
+      valid: () => this.time === time && this.track(address) === track && (sameAddress?.() ?? true),
+      update(input, next) {
+        const value = apply(initial, input, target)
+        if (next.has(key) && !property.type.equals(next.get(key) as V, value)) {
+          throw new Error('Conflicting key values')
+        }
+        next.set(key, value)
+      },
+      unchanged: value => property.type.equals(initial, value as V),
+      collect(sample, before, after) {
+        const value = sample as V
+        before.set(key, track)
+        after.set(key, track ? track.withKey(time, value) :
+          new Track(address, [{ time, value }], interpolator))
+      }
+    }
+  }
+
+  private gesture<C>(entries: Entry<C>[]): Interaction<C> {
+    const unique = new Map<string, Entry<C>>()
+    for (const entry of entries) {
+      const first = unique.get(entry.key)
+      if (first) first.check(entry)
+      else unique.set(entry.key, entry)
+    }
+    const draft = { values: new Map<string, unknown>(), entries: unique }
+    const valid = () => entries.every(entry => entry.allowed() && entry.valid())
     const cancel = () => {
       if (this.draft !== draft) return
       this.draft = undefined
-      if (draft.size) this.fire('preview')
+      if (draft.values.size) this.fire('preview')
     }
     return {
       begin: () => {
@@ -108,16 +184,16 @@ export class KeyframeEditor extends Watcher {
       },
       update: input => {
         if (this.draft !== draft) return
-        if (!allowed(items)) return cancel()
-        const next = new Map<string, V>()
-        for (const { target, address, initial } of entries) {
-          const value = options.apply(initial, input, target)
-          const { key, property } = address
-          if (next.has(key) && !property.type.equals(next.get(key) as V, value)) throw new Error('Conflicting key values')
-          next.set(key, value)
-        }
+        if (!entries.every(entry => entry.allowed())) return cancel()
+        const next: Draft = new Map()
+        for (const entry of entries) entry.update(input, next)
         if (this.draft !== draft) return
-        this.draft = draft = next
+        // An unchanged untracked channel must inherit the parent's new value,
+        // exactly as it will after commit. Compare only after checking aliases.
+        for (const [key, value] of next) {
+          if (unique.get(key)!.unchanged(value)) next.delete(key)
+        }
+        draft.values = next
         this.fire('preview')
       },
       cancel,
@@ -126,15 +202,7 @@ export class KeyframeEditor extends Watcher {
         try {
           if (!valid()) return
           const before: Patch = new Map(), after: Patch = new Map()
-          for (const { address, initial, track } of entries) {
-            const { key, property } = address
-            if (!draft.has(key) || after.has(key)) continue
-            const value = draft.get(key) as V
-            if (property.type.equals(initial, value)) continue
-            before.set(key, track)
-            after.set(key, track ? track.withKey(time, value) :
-              new Track(address, [{ time, value }], options.interpolator))
-          }
+          for (const [key, value] of draft.values) unique.get(key)!.collect(value, before, after)
           if (after.size) this.record(before, after)
         } finally { cancel() }
       }

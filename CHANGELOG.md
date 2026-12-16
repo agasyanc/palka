@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use [KeyframeEditor.edit](docs/animation.md#one-gesture-for-several-tracks) to preview and commit multiple typed tracks as one undoable gesture.
+
 - [Compose animated channels](docs/animation.md#composing-channels) with whole properties in EvaluationContext and KeyframeEditor.
 
 - [Edit keyframes](docs/animation.md#editing-keyframes) across a selection with isolated previews and one undo command per gesture.
