@@ -200,3 +200,20 @@ test('findAncestor includes the start, stops at the nearest match and supports p
   for (let i = 0; i < 20000; i++) deep = { parent: deep }
   assert.equal(findAncestor(deep, node => node === root), root)
 })
+
+test('findChild forwards structured hits and stops on zero, including with registry overrides', () => {
+  const root = new SceneNode('root'), back = new SceneNode('back'), front = new SceneNode('front')
+  const scene = new Scene(root)
+  scene.add(back)
+  scene.add(front)
+  const detail = { kind:'curve', node:back, t:0 }
+  scene.hitTesters.registerDefault(SceneNode, { test: (_, node) => node })
+  const pick = () => scene.findChild(root, node => scene.hitTesters.resolve(node).test({}, node))
+  assert.equal(pick(), front)
+  const release = scene.hitTesters.register(SceneNode, { test: (_, node) => node === front ? null : detail })
+  assert.equal(pick(), detail)
+  assert.equal(scene.findChild(root, node => node === front ? 0 : assert.fail('visited back')), 0)
+  release()
+  assert.equal(pick(), front)
+  scene.dispose()
+})

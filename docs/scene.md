@@ -133,7 +133,7 @@ install it on each compatible renderer.
 
 When migrating from `scene.renderers`, move registrations to the relevant
 renderer instances and remove the renderer type from the scene's type
-parameters. The signature is now `Scene<Node, Root, Query>`.
+parameters. The signature is `Scene<Node, Root, Query, Hit = Node>`.
 
 ```js
 import { Scene, SceneNode, traverse } from 'palka/scene'
@@ -150,6 +150,33 @@ parent last. Both `find` and `traverse` accept `skip(node)` to prune a subtree.
 `findChild` tests direct children from last to first until a test returns
 a non-null result. Rendering order, coordinate systems and editing rules
 belong to the host. Map `palka/registry`, `palka/geometry` and `palka/events` for browser imports.
+
+### Typed hits
+
+The fourth type parameter selects the result of the scene's hit testers.
+Omit it for node-only picking. Use a union to mix existing testers with
+detailed hits, for example when a curve tester already computed a parameter
+that the pen needs to split the curve.
+
+```ts
+import { Scene, SceneNode } from 'palka/scene'
+
+type Query = { x: number, y: number }
+type Hit = SceneNode | { kind: 'curve', node: SceneNode, t: number }
+const scene = new Scene<SceneNode, SceneNode, Query, Hit>(new SceneNode('root'))
+
+function pick(query: Query) {
+  return scene.findChild(scene.root, node =>
+    scene.hitTesters.resolve(node)?.test(query, node) ?? null)
+}
+```
+
+Register testers as usual. A tester can return the node directly on simple
+hits and return details only when needed. A miss is always `null`.
+`findChild` infers its own result type from the callback. A timeline may
+return a frame number, including zero, even if its registry returns nodes.
+Keep the result local to the current query. Geometry and transforms may
+change between a hover and a press.
 
 ## Render views
 

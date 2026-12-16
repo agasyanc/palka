@@ -287,9 +287,10 @@ export abstract class HitTester<Query, Node extends object = SceneNodeLike, Hit 
 export class Scene<
   N extends SceneNode & Branch<N> = SceneNode,
   Root extends N = N,
-  Query = unknown
+  Query = unknown,
+  Hit = N
 > extends Watcher {
-  readonly hitTesters = new Registry<HitTester<Query, N>, N>()
+  readonly hitTesters = new Registry<HitTester<Query, N, Hit>, N>()
   private readonly disconnect: () => void
 
   constructor(readonly root: Root) {
@@ -306,7 +307,7 @@ export class Scene<
   }
 
   /** Search one level, from front to back. Return the first non-null result. */
-  findChild(parent: N, test: (node: N) => N | null): N | null {
+  findChild<Result = N>(parent: N, test: (node: N) => Result | null): Result | null {
     const children: readonly N[] = parent.children
     for (let i = children.length - 1; i >= 0; i--) {
       const result = test(children[i])
