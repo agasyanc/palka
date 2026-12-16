@@ -114,6 +114,41 @@ Redraw the preview on drag, release and cancellation. Call `controls.cancel()`
 on interruption. Panning is immediate. The optional `horizontal` wheel mode
 redirects vertical-only scrolling to the horizontal axis.
 
+### Hand tool
+
+`HandTool` in `palka/camera` is a ready-made pan and zoom mode. It shares
+the camera controls with wheel navigation. Pass local screen coordinates
+in logical pixels. The host supplies the available area and draws the
+optional world-space zoom box with its own renderer.
+
+```js
+import { Camera, CameraControls, HandTool } from 'palka/camera'
+import { Rectangle } from 'palka/geometry'
+import { Tools } from 'palka/tools'
+
+const camera = new Camera()
+const hand = new HandTool(new CameraControls(camera), {
+  fit: box => camera.fit(box, new Rectangle(0, 0, 800, 600)),
+  update: tool => console.log(tool.cursor, tool.zoomBox)
+})
+const tools = new Tools({}, [{ name: 'draw' }, hand])
+const release = tools.temporary('hand') // Space down
+hand.setZoom(true) // bind to a modifier or a toolbar action
+hand.pointerdown({ screenX: 40, screenY: 20 })
+hand.pointerdrag({ screenX: 200, screenY: 160 })
+hand.pointerup({ screenX: 200, screenY: 160 })
+release() // Space up
+```
+
+Forward pointer samples only to the active tool. Bind Escape to
+`tools.cancel()` and discard the remaining events for that press. A pan
+keeps the displacement already applied. Cancelling a zoom drops its box.
+Changing the modifier during a drag cannot turn a pan into a zoom or vice
+versa. For click zoom use `setZoom(true, reverse)`. The default factor is
+1.5 and reverse uses its reciprocal. Deactivation resets both flags.
+Subscribe to camera changes for scene redraws. Tool updates cover the
+cursor and zoom box. No keyboard listener or DOM is required.
+
 ## Scrollbars
 
 Use `Scrollbars` from `palka/camera` for two overlay tracks on a freely pannable
