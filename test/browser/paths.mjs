@@ -22,8 +22,11 @@ test('Paths gallery: pointer capture, shortcuts, accessible controls and teardow
   const d = () => demo.locator('.contour').getAttribute('d')
   const key = name => page.keyboard.press(name)
   const count = () => demo.locator('[data-part=anchor]').count()
-  const box = await svg.boundingBox()
-  const move = (x,y) => page.mouse.move(box.x + x*box.width/720, box.y + y*box.height/330)
+  // Restart replaces the SVG. Toolbar wrapping and focus scrolling can move it.
+  const move = async (x,y) => {
+    const box = await svg.boundingBox()
+    await page.mouse.move(box.x + x*box.width/720, box.y + y*box.height/330)
+  }
   const initial = await d()
   assert.equal(await count(),4)
   const chosen = () => demo.locator('[data-part=anchor].chosen').evaluateAll(nodes =>
@@ -84,7 +87,7 @@ test('Paths gallery: pointer capture, shortcuts, accessible controls and teardow
   await page.mouse.down()
   await page.mouse.up()
   await page.keyboard.up('Shift')
-  assert.equal(await demo.locator('[data-part=anchor].chosen').count(),2)
+  assert.deepEqual(await chosen(),[1,2])
   // Losing capture during a real group drag must restore geometry and selection.
   await move(234,93)
   await svg.evaluate(el => el.addEventListener('pointerdown', e => {
@@ -235,7 +238,9 @@ test('Paths gallery: pointer capture, shortcuts, accessible controls and teardow
   await button('Close path').click()
   assert.match(await d(),/Z$/)
   const closed = await d()
-  await page.mouse.click(box.x + 504*box.width/720, box.y + 111.5*box.height/330)
+  await move(504,111.5)
+  await page.mouse.down()
+  await page.mouse.up()
   assert.equal(await count(),5)
   await button('Undo').click()
   assert.equal(await d(),closed)
