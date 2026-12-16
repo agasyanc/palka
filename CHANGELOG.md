@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- [Compose animated channels](docs/animation.md#composing-channels) with whole properties in EvaluationContext and KeyframeEditor.
+
 - [Edit keyframes](docs/animation.md#editing-keyframes) across a selection with isolated previews and one undo command per gesture.
 
 - Describe values and bind edits to selections with [Properties](docs/properties.md).

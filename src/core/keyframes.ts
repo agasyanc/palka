@@ -1,4 +1,4 @@
-import { Track, type Interpolator, type PropertyAddress } from 'palka/animation'
+import { Track, type Compose, type Interpolator, type PropertyAddress } from 'palka/animation'
 import { Property, PropertyBinding } from 'palka/properties'
 import { Watcher } from 'palka/events'
 import type { History } from './history.js'
@@ -50,14 +50,24 @@ export class KeyframeEditor extends Watcher {
 
   track<T, V>(address: PropertyAddress<T, V>): Track<T, V> | undefined {
     const track = this.index.get(address.key)
-    if (track && track.address.property.type !== address.property.type) throw new Error('Property type mismatch')
+    if (track) address.checkType(track.address.property)
     return track as Track<T, V> | undefined
   }
 
   read<T, V>(address: PropertyAddress<T, V>, target: T): V {
     const track = this.track(address)
     if (this.draft?.has(address.key)) return this.draft.get(address.key) as V
-    return track ? track.sample(this.time) : address.property.get(target)
+    return track ? track.sample(this.time) : address.inherit(this, target)
+  }
+
+  compose<T, V>(address: PropertyAddress<T, V>, target: T, assemble: Compose<V>): V {
+    if (address.channel !== undefined) throw new Error('Expected a whole property')
+    const base = this.read(address, target)
+    return assemble(base, channel => {
+      const part = channel.address(address)
+      return this.draft?.has(part.key) || this.index.has(part.key)
+        ? this.read(part, target) : channel.get(base)
+    })
   }
 
   bind<T, V, C = V>(property: Property<T, V>, targets: () => readonly T[], options: KeyframeOptions<T, V, C>): PropertyBinding<T, V, C> {
@@ -80,7 +90,7 @@ export class KeyframeEditor extends Watcher {
     const entries = items.map(target => {
       const address = resolve(target)
       const track = this.track(address)
-      const initial = track ? track.sample(time) : address.property.get(target)
+      const initial = track ? track.sample(time) : address.inherit(this, target)
       return { target, address, initial, track }
     })
     let draft = new Map<string, V>()

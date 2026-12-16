@@ -69,6 +69,101 @@ const track = new Track(address, [
 track.sample(1) // { x: 2, y: 4 }
 ```
 
+## Composing channels
+
+Use a `PropertyChannel` when a part of a value needs its own keys. Define the
+projection once per schema and reuse it across frames and objects. The
+channel ID is local to the property. A channel address retains the owner's
+ID, nested path and property ID. A whole track and its channels can coexist.
+
+### Position with a separate X track
+
+```ts
+import { Property, ValueType } from 'palka/properties'
+import { EvaluationContext, Interpolator, PropertyAddress, PropertyChannel, Track,
+  type Compose } from 'palka/animation'
+
+type Point = { x: number, y: number }
+const number = new ValueType<number>('number')
+const position = new Property('position', new ValueType<Point>('point'),
+  (card: { position: Point }) => card.position)
+const whole = new PropertyAddress('card-7', position)
+const x = new PropertyChannel('x', number, (p: Point) => p.x)
+const y = new PropertyChannel('y', number, (p: Point) => p.y)
+const point: Compose<Point> = (_, read) => ({ x: read(x), y: read(y) })
+
+const motion = new Track(whole, [
+  { time: 0, value: { x: 10, y: 20 } },
+  { time: 2, value: { x: 30, y: 80 } }
+], new Interpolator<Point>((a, b, t) => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t * t
+})))
+const horizontal = new Track(x.address(whole), [
+  { time: 0, value: -5 }, { time: 2, value: 5 }
+], Interpolator.linear)
+
+const card = { position: { x: 2, y: 3 } }
+const frame = new EvaluationContext(1, [horizontal, motion])
+frame.read(whole, card)                // { x: 20, y: 35 }
+frame.read(y.address(whole), card)     // 35
+frame.compose(whole, card, point)      // { x: 0, y: 35 }
+frame.at(2).compose(whole, card, point) // { x: 5, y: 80 }
+```
+
+Use `read(whole, target)` to inspect the original track, and `compose` for
+the displayed result. With no whole track, the model supplies the starting
+value. Each channel uses its own track if present, including zero and false.
+Otherwise its getter receives the sampled whole value. Removing the X track
+reveals the original X curve. Even a single key masks that channel at every
+time because tracks hold their endpoints.
+
+### Fade a color without replacing RGB
+
+```ts
+import { Color } from 'palka/color'
+import { Property, ValueType } from 'palka/properties'
+import { EvaluationContext, Interpolator, PropertyAddress, PropertyChannel, Track,
+  type Compose } from 'palka/animation'
+
+const color = new Property('fill', new ValueType<Color>('color'),
+  (shape: { fill: Color }) => shape.fill)
+const fill = new PropertyAddress('shape-3', color)
+const alpha = new PropertyChannel('alpha', new ValueType<number>('number'),
+  (value: Color) => value.alpha)
+const fade = new Track(alpha.address(fill), [
+  { time: 0, value: 0 }, { time: 2, value: 1 }
+], Interpolator.linear)
+const rgba: Compose<Color> = (base, read) => base.opacify(read(alpha))
+const shape = { fill: new Color(10, 20, 30, 0.8) }
+const sample = new EvaluationContext(1, [fade])
+sample.compose(fill, shape, rgba) // Color(10, 20, 30, 0.5)
+shape.fill.alpha                  // 0.8
+```
+
+For linked paint, resolve the swatch in the property getter. Compose a fresh
+color for the instance. Put a track on the swatch itself only if every linked
+instance should change.
+
+### Rules for readers and editors
+
+- Keep the assembler pure. Read independent components from the same raw value
+  and build one result. Preserve all unmodified components. Choose units,
+  constraints and color spaces in the application. Unknown channels remain
+  in the track set and have no effect unless the assembler requests them.
+- EvaluationContext indexes active channel groups once. Frames from `at` reuse
+  that index. Without a channel track for the address, `compose` returns the
+  whole value without calling the assembler. Samples are cached per frame.
+  Composed values are assembled on demand, so a live base property stays live.
+- Use `editor.compose(whole, card, point)` during a gesture. To key X, bind
+  `x.address(whole).property` and return the corresponding channel address for
+  each target. The first relative edit starts at the animated X. Preview and
+  undo preserve the whole track. Writing a key to the whole track alone
+  cannot change an X that already has an override.
+- Use the same ValueType instances for all matching descriptors. Channel IDs
+  must be unique within a property. A channel cannot itself own channels.
+  Use the owner's path to distinguish nested instances.
+
 ## Identity and lifetime
 
 - Scope one index to one document. Use persistent owner and path IDs. A path

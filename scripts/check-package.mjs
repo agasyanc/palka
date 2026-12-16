@@ -40,7 +40,7 @@ try {
     const pictures = new Properties<{ opacity: number }>()
     const number = new ValueType<number>('number')
     const opacity = pictures.define('opacity', number, picture => picture.opacity)
-    import { PropertyAddress, Track, Interpolator, EvaluationContext } from '${name}/animation'
+    import { PropertyAddress, PropertyChannel, Track, Interpolator, EvaluationContext } from '${name}/animation'
     const address = new PropertyAddress('photo', opacity)
     const fade = new Track(address, [{time: 0, value: 0}, {time: 1, value: 1}], Interpolator.linear)
     const frame = new EvaluationContext(0.5, [fade])
@@ -49,6 +49,22 @@ try {
     import { InteractionController as KeyController } from '${name}/interaction'
     const keyHistory = new KeyHistory()
     const editor = new KeyframeEditor(keyHistory, [fade])
+    type Point = { x: number, y: number }
+    const coords = new Properties<{ position: Point }>()
+    const position = coords.define('position', new ValueType<Point>('point'), p => p.position)
+    const whole = new PropertyAddress('card', position)
+    const horizontal = new PropertyChannel('x', number, (p: Point) => p.x)
+    const onlyX = new Track(horizontal.address(whole), [{time: 0, value: 0}])
+    const pos = new EvaluationContext(1, [onlyX])
+    const card = {position:{x:1, y:2}}
+    const pointResult: Point = pos.compose(whole, card, (base, read) => ({...base, x:read(horizontal)}))
+    if (pointResult.x !== 0 || pointResult.y !== 2) throw Error('Channel override')
+    // @ts-expect-error a point channel cannot target scalar opacity
+    if (false) horizontal.address(address)
+    // @ts-expect-error a numeric channel cannot hold a string
+    if (false) new Track(horizontal.address(whole), [{time: 0, value: 'bad'}])
+    // @ts-expect-error the assembler must return a point
+    if (false) pos.compose(whole, card, (_, read) => read(horizontal))
     const photo = { opacity: 0.3 }
     const field = editor.bind(opacity, () => [photo], {
       address: () => address,

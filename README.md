@@ -119,7 +119,7 @@ Each name below is a public subpath under `palka/`.
 | [Shared editor actions](docs/keyboard.md#shared-editor-actions) | [Keyboard](docs/keyboard.md) | `actions` |
 | Keyboard shortcuts, text focus and held keys | [Keyboard](docs/keyboard.md) | `shortcuts`, `dom` |
 | Edit keyframes with undo | [Keyframe editing](docs/animation.md#editing-keyframes) | `keyframes` |
-| Sample keyframes at any time | [Animation](docs/animation.md) | `animation` |
+| Sample keyframes and compose channels | [Animation](docs/animation.md) · [Channels](docs/animation.md#composing-channels) | `animation` |
 | Typed, shared property descriptions | [Properties](docs/properties.md) | `properties` |
 | Contextual property sections and scheduling | [Inspector](docs/inspector.md) | `inspector` |
 | Messages, recovery actions and connection status | [Notifications](docs/notifications.md) | `notifications`, `events` |
