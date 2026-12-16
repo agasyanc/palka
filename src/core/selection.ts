@@ -98,3 +98,5 @@ export class Selection<N extends object = SceneNode> extends Watcher {
     return this.bounds = bounds
   }
 }
+
+export { MarqueeInteraction, type MarqueeInput, type MarqueeOptions, type SelectionMode } from './marquee.js'

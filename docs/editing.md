@@ -4,6 +4,7 @@
 
 - [Tools](#tools)
 - [Selection](#selection)
+- [Marquee selection](#marquee-selection)
 - [Operation targets](#operation-targets)
 - [Interactions](#interactions)
 - [Transform interactions](#transform-interactions)
@@ -96,7 +97,7 @@ const parametric = ellipse.pointerup() // the same Circle, now owned by the call
 
 ## Selection
 
-`palka/selection` loads only `palka/events`. Membership uses object identity.
+`palka/selection` loads `palka/events` and `palka/geometry`. Membership uses object identity.
 Read the frozen `items` array or call `isSelected(item)` for a single lookup.
 Selecting the same members in a different order keeps the original order.
 A change of membership emits `change`. Selected scene nodes forward `update`.
@@ -146,6 +147,55 @@ class VectorSelection extends Selection {
 indexes needed by change listeners. After removing scene nodes, call
 `cleanOrphanedItems(root)` with a root that implements `contains(item)`.
 In TypeScript use `Selection<MyShape>` to specify the application's item type.
+
+## Marquee selection
+
+`MarqueeInteraction` in `palka/selection` tracks a rectangle and combines the
+hits with the selection captured by `begin()`. It accepts a Palka selection
+or an adapter exposing `items` and `select(items)`. The adapter may use
+stable IDs, vertices, scene objects or keyframes. Its select method replaces
+the membership. Supply unique results for the default replace mode.
+
+```js
+import { Point } from 'palka/geometry'
+import { Selection, MarqueeInteraction } from 'palka/selection'
+import { InteractionController } from 'palka/interaction'
+
+const points = [new Point(10, 10), new Point(50, 20)]
+const selection = new Selection()
+selection.select(points[1])
+const drag = new InteractionController()
+const box = new MarqueeInteraction({
+  start: new Point(0, 0),
+  selection,
+  threshold: 3,
+  hitTest: rect => points.filter(p => rect.contains(p)),
+  mode: input => input.alt ? 'subtract' : input.shift ? 'add' : 'replace'
+})
+drag.begin(box)
+drag.update({ pointer: new Point(30, 30), shift: true }) // both points
+drag.update({ pointer: new Point(30, 30) }) // first point only
+drag.cancel() // restores the second point
+```
+
+- The default mode replaces the selection. Shift adds to it. An optional
+  `mode(input)` maps input to `replace`, `add`, `subtract` or `toggle`.
+  Each update uses the original membership. Replaying a frame cannot
+  toggle an item twice. The host chooses how to handle Alt, hit tolerance,
+  containment, crossing and which objects are eligible.
+- Pass the press and updates in the same document coordinates. Draw
+  `box.rect` in any renderer. The rectangle normalizes negative directions.
+  It is null before movement and after commit or cancellation. A plain click
+  leaves membership alone. To clear on press, clear after `drag.begin(box)`
+  so Escape can still restore the initial selection.
+- The default threshold is zero. For a zoomable editor set a logical pixel
+  threshold and pass `screenDistance(delta, input)` returning the distance
+  from the original screen press. Once `box.dragging` is true the gesture
+  continues even when the pointer returns to the origin.
+- Replay the latest input on modifier changes. During [AutoPan](view.md),
+  recompute the document pointer after moving the camera. Keep the start
+  fixed. Pass the release position before commit. Stop scrolling on
+  release, cancellation or teardown. No document history is required.
 
 ## Operation targets
 
