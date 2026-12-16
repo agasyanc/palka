@@ -7,6 +7,7 @@
 - [Spatial queries](#spatial-queries)
 - [Color](#color)
 - [Bézier curves](#bézier-curves)
+- [Editing handles](#editing-handles) · [Automatic handles](#automatic-handles)
 - [Path commands](#path-commands)
 - [Snapping and scaling](#snapping-and-scaling)
 
@@ -101,6 +102,82 @@ const [quarter] = arcSegments(new Point(), 100, 0, Math.PI / 2)
 const midpoint = cubicPoint(quarter, 0.5)
 const [left, right] = splitCubic(quarter, 0.5)
 ```
+
+## Editing handles
+
+A `BezierHandles` pair describes **one anchor**. Both vectors are offsets
+from that anchor in local coordinates. Convert the pointer into the same
+coordinate system before subtracting the anchor. Keep the start pair for
+the whole drag so switching modes is reversible.
+
+```ts
+import { Point, snapDirection } from 'palka/geometry'
+import { moveHandle, type BezierHandles, type HandleMode } from 'palka/bezier'
+
+const anchor = new Point(100, 100)
+const start: BezierHandles = {
+  incoming: new Point(-50, 0),
+  outgoing: new Point(25, 0)
+}
+
+function preview(local: Point, alt: boolean, shift: boolean) {
+  const offset = local.subtract(anchor)
+  const mode: HandleMode = alt ? 'free' : 'aligned'
+  const next = moveHandle(start, 'outgoing',
+    shift ? snapDirection(offset, Math.PI / 4) : offset, mode)
+  return {
+    left: anchor.add(next.incoming),
+    right: anchor.add(next.outgoing)
+  }
+}
+
+preview(new Point(100, 120), false, false) // left (100, 50), right (100, 120)
+```
+
+| Mode | Opposite handle | When the dragged handle reaches the anchor |
+| --- | --- | --- |
+| `free` (default) | Stays in place | Stays in place |
+| `aligned` | Points in the opposite direction at its original length | Keeps its last supplied offset |
+| `mirrored` | Exactly negates the dragged offset | Collapses too |
+
+`moveHandle` accepts either `incoming` or `outgoing` and returns two fresh
+points. Its third argument is the new offset, not a delta from the old handle.
+For a new symmetric pair use `mirrored`. A collapsed opposite handle stays
+collapsed in `aligned`. If a tool should grow short handles, choose
+`mirrored` based on the tool's own threshold. Decide axis locks, modifiers,
+missing-node creation and undo boundaries in the editor.
+
+## Automatic handles
+
+`autoHandles(previous, anchor, next, options)` computes a local centripetal
+Catmull–Rom tangent and converts it to cubic Bézier offsets. It weights the
+two sides by neighboring chord lengths. Use one pair per anchor.
+
+```ts
+import { Point } from 'palka/geometry'
+import { autoHandles, cubicPoint } from 'palka/bezier'
+
+const anchors = [new Point(0, 0), new Point(40, 60), new Point(180, 0)]
+const handles = anchors.map((anchor, i) => autoHandles(
+  anchors[i - 1] ?? null, anchor, anchors[i + 1] ?? null, { tension: 0.25 }
+))
+const segment = {
+  p0: anchors[0],
+  p1: anchors[0].add(handles[0].outgoing),
+  p2: anchors[1].add(handles[1].incoming),
+  p3: anchors[1]
+}
+const middle = cubicPoint(segment, 0.5)
+```
+
+- Pass `null` at an open end. For a closed contour wrap the neighbor indices.
+  A missing or coincident neighbor collapses that side. The other side uses
+  one third of its chord at full strength. A reversal cancels the tangent.
+- Tension ranges from 0 (full tangent, the default) to 1 (both handles at
+  the anchor). Inputs must have finite coordinates and finite chord lengths.
+- Recompute the moved anchor and its immediate automatic neighbors after a
+  position edit. For manual editing, capture the computed pair and use
+  `moveHandle`. Store the editing mode in the document if it must survive reload.
 
 ## Path commands
 
