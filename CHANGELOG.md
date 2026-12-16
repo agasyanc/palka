@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Describe values and bind edits to selections with [Properties](docs/properties.md).
+- Evaluate typed [animation tracks](docs/animation.md) at independent times without writing to the document.
+
 ## 1.3.0
 
 - Register [editor actions](docs/keyboard.md#shared-editor-actions) once and share their enabled and checked state across menus, shortcuts and controls. Browser import maps need both `palka/actions` and `palka/events`.

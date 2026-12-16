@@ -40,6 +40,16 @@ try {
     const pictures = new Properties<{ opacity: number }>()
     const number = new ValueType<number>('number')
     const opacity = pictures.define('opacity', number, picture => picture.opacity)
+    import { PropertyAddress, Track, Interpolator, EvaluationContext } from '${name}/animation'
+    const address = new PropertyAddress('photo', opacity)
+    const fade = new Track(address, [{time: 0, value: 0}, {time: 1, value: 1}], Interpolator.linear)
+    const frame = new EvaluationContext(0.5, [fade])
+    const alpha: number = frame.read(address, {opacity: 1})
+    if (alpha !== 0.5) throw Error('Invalid sample')
+    // @ts-expect-error a numeric track cannot store boolean keys
+    if (false) new Track(address, [{time: 0, value: false}])
+    // @ts-expect-error the target must match the property
+    if (false) frame.read(address, {visible: false})
     const value: number = opacity.get({ opacity: 0 })
     const binding = new PropertyBinding(opacity, () => [{ opacity: 0 }], {
       edit: targets => ({

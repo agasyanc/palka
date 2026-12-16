@@ -1,6 +1,6 @@
 # Properties
 
-[Palka](../README.md) · [Inspector](inspector.md) · [Editing](editing.md)
+[Palka](../README.md) · [Animation](animation.md) · [Inspector](inspector.md) · [Editing](editing.md)
 
 Create a schema once and share it across objects. This entry has no browser dependencies.
 
