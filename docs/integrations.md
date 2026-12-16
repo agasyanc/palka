@@ -40,9 +40,9 @@ from the table run on their own. Bundlers resolve these imports automatically.
 | Module | Also map |
 | --- | --- |
 | `keyframes` | `animation`, `properties`, `events` |
-| `actions`, `input`, `history`, `notifications`, `selection` | `events` |
+| `actions`, `input`, `history`, `notifications` | `events` |
 | `path` | `bezier`, `geometry` |
-| `tools` | `events`, `geometry` |
+| `selection`, `tools` | `events`, `geometry` |
 | `dom` | `input`, `events` |
 | `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |
 | `bezier`, `preview` | `geometry` |

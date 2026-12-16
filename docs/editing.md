@@ -390,7 +390,7 @@ drag.cancel() // position (100, 50)
   from the vertex to the handle before applying the edit.
 - Use `InteractionController.cancel()` on Escape or teardown. Restore the
   preview and any provisional copies in `cancel`. Release guides and caches
-  in `dispose`. See [Paths](../examples/paths.js) for SVG input and Undo/Redo.
+  in `dispose`. See [Editable contours](path.md) for document adapters.
 
 ## Interactive transforms
 
@@ -420,7 +420,7 @@ model updates or return `undefined` to skip a target.
 
 ## Transform controls
 
-`palka/gizmo` depends on `palka/geometry`. Build a frame when the bounds or
+`palka/gizmo` depends on `palka/geometry` and `palka/hit`. Build a frame when the bounds or
 control layout changes. The renderer and hit tester can share that frame.
 
 ```js
