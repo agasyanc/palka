@@ -124,6 +124,24 @@ test('Studio: edit, navigate and reset an infinite board', async t => {
   assert.match(await status(),/Rectangle selected · 24/)
   const drawn = await pixels()
   assert.ok(drawn !== initial)
+  await click('Convert to path')
+  assert.match(await status(),/Path selected · 24/)
+  assert.equal(await board.locator('[data-do=convert]').isDisabled(),true)
+  assert.equal(await board.getByRole('button',{name:'Nodes'}).getAttribute('aria-pressed'),'true')
+  assert.ok(await pixels() === drawn)
+  await key(']')
+  await key('Shift+ArrowRight')
+  const editedRectangle = await pixels()
+  assert.ok(editedRectangle !== drawn)
+  await key('Control+z')
+  assert.ok(await pixels() === drawn)
+  await key('Control+z')
+  assert.match(await status(),/Rectangle selected · 24/)
+  await key('Control+Shift+z')
+  await key('Control+Shift+z')
+  assert.ok(await pixels() === editedRectangle)
+  await key('Control+z')
+  await key('Control+z')
   await key('v')
   await key('Control+c')
   await key('Control+v')
@@ -199,6 +217,58 @@ test('Studio: edit, navigate and reset an infinite board', async t => {
   await page.addScriptTag({content:axe.source})
   const violations = await page.evaluate(async () => (await axe.run('.studio')).violations.map(v => v.id))
   assert.deepEqual(violations,[])
+  await page.locator('#restart').click()
+  await frame()
+  await canvas.focus()
+  await key(']')
+  await key('Shift+]')
+  await click('Link style')
+  assert.match(await status(),/2 selected .*Linked/)
+  await key('Escape')
+  await key(']')
+  const linked = await pixels()
+  await click('Edit shared')
+  await click('Image')
+  const photo = await pixels()
+  assert.ok(photo !== linked)
+  assert.match(await status(),/Editing shared style/)
+  await click('Edit shared')
+  await click('Pattern')
+  const tile = await pixels()
+  assert.ok(tile !== photo)
+  assert.doesNotMatch(await status(),/Linked/)
+  await click('Undo')
+  assert.ok(await pixels() === photo)
+  assert.match(await status(),/Linked/)
+  await click('Undo')
+  assert.ok(await pixels() === linked)
+  await click('Redo')
+  await click('Redo')
+  assert.ok(await pixels() === tile)
+  await click('Undo')
+  await click('Undo')
+  await click('Edit shared')
+  await click('Layered')
+  const layered = await pixels()
+  assert.ok(layered !== linked)
+  await click('Undo')
+  assert.ok(await pixels() === linked)
+  await click('Redo')
+  assert.ok(await pixels() === layered)
+  await click('Edit shared')
+  await click('Mint')
+  assert.doesNotMatch(await status(),/Linked/)
+  const local = await pixels()
+  assert.ok(local !== layered)
+  await click('Undo')
+  assert.match(await status(),/Linked/)
+  assert.ok(await pixels() === layered)
+  await click('Redo')
+  assert.ok(await pixels() === local)
+  await click('Undo')
+  await click('Detach')
+  assert.doesNotMatch(await status(),/Linked/)
+  assert.ok(await pixels() === layered)
   await page.setViewportSize({width:360,height:740})
   await frame()
   assert.ok(await board.evaluate(el => el.scrollWidth <= el.clientWidth))
@@ -209,13 +279,17 @@ test('Studio: edit, navigate and reset an infinite board', async t => {
   assert.equal(await board.count(),0)
   await page.evaluate(async () => {
     const {mountStudio} = await import('/examples/studio/editor.js')
+    const {EllipseGeometry} = await import('palka/shapes')
     const {Figure} = await import('/examples/studio/model.js')
     window.stopStudio = mountStudio(document.body,{
-      extensions:[({add,color}) => ({
-        name:'stamp', shortcut:'s', label:'Stamp',
-        pointerup({worldX,worldY}) { add(new Figure('ellipse',color(),worldX,worldY,12,12)) },
-        dispose() { window.stampDisposed = true }
-      })]
+      extensions:[({add,color,view,pick}) => {
+        window.studioProbe = {add,view,pick,Figure}
+        return {
+          name:'stamp', shortcut:'s', label:'Stamp',
+          pointerup({worldX,worldY}) { add(new Figure(new EllipseGeometry(12,12),color(),worldX,worldY)) },
+          dispose() { window.stampDisposed = true }
+        }
+      }]
     })
   })
   await click('Stamp')
@@ -223,6 +297,282 @@ test('Studio: edit, navigate and reset an infinite board', async t => {
   assert.match(await status(),/Ellipse selected · 24/)
   await key('Control+z')
   assert.match(await status(),/23 objects/)
-  assert.equal(await page.evaluate(() => {window.stopStudio(); return window.stampDisposed}),true)
+  const probe = await board.evaluate(async el => {
+    const {view,pick,add,Figure} = window.studioProbe
+    const {Point} = await import('palka/geometry')
+    const {RectGeometry,LineGeometry} = await import('palka/shapes')
+    const {Appearance,Fill,Stroke} = await import('palka/appearance')
+    view.center(new Point(1050,1050),1)
+    add(new Figure(new RectGeometry(100,80),new Appearance([
+      new Fill({paint:'#f00'}),new Fill({paint:'#00f',opacity:.5}),
+      new Stroke({paint:'#0f0',width:16}),new Stroke({paint:'#fff',width:4})
+    ]),1000,1000))
+    const line = new Figure(new LineGeometry(100,0),new Appearance([
+      new Stroke({paint:'#000',width:50,visible:false}),
+      new Stroke({paint:'#000',width:4,dash:[20,40]})
+    ]),1000,1110)
+    add(line)
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const canvas = el.querySelector('canvas')
+    const pixel = y => {
+      const pt = view.toScreen(1050,y)
+      return [...canvas.getContext('2d').getImageData(
+        Math.round(pt.x*canvas.width/view.width),Math.round(pt.y*canvas.height/view.height),1,1).data]
+    }
+    const hit = (x,y) => pick({pointer:new Point(x,y)},view.zoom) === line
+    return [pixel(1000),pixel(1005),pixel(1040),hit(1010,1110),hit(1040,1110),hit(1010,1125)]
+  })
+  assert.deepEqual(probe[0],[255,255,255,255])
+  assert.deepEqual(probe[1],[0,255,0,255])
+  assert.ok(Math.abs(probe[2][0]-128)<=1 && Math.abs(probe[2][2]-128)<=1)
+  assert.deepEqual(probe.slice(3),[true,false,false])
+  const ramps = await board.evaluate(async el => {
+    const {view,add,Figure} = window.studioProbe
+    const {Point} = await import('palka/geometry')
+    const {RectGeometry,LineGeometry} = await import('palka/shapes')
+    const {Appearance,Fill,Stroke} = await import('palka/appearance')
+    const {LinearGradient,RadialGradient,ConicGradient} = await import('palka/paint')
+    view.center(new Point(2000,2000),1)
+    const stops = [{offset:1,color:'#00f'},{offset:0,color:'#f00'}]
+    const center = {x:.5,y:.5}
+    const linear = new LinearGradient({start:{x:0,y:0},end:{x:1,y:0},stops})
+    const paints = [linear,new RadialGradient({center,radius:.5,stops}),new ConicGradient({center,stops})]
+    paints.forEach((paint,i) => add(new Figure(new RectGeometry(60,60),
+      new Appearance([new Fill({paint})]),1900+i*70,1970)))
+    add(new Figure(new LineGeometry(60,0),new Appearance([
+      new Stroke({paint:linear.with({space:'local',end:{x:60,y:0}}),width:10})
+    ]),1900,2050))
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const canvas = el.querySelector('canvas')
+    function dominant(x,y) {
+      const pt = view.toScreen(x,y)
+      const [r,,b,a] = canvas.getContext('2d').getImageData(
+        Math.round(pt.x*canvas.width/view.width),Math.round(pt.y*canvas.height/view.height),1,1).data
+      return a && Math.abs(r-b)>80 ? (r>b ? 'r' : 'b') : '?'
+    }
+    return [[1905,2000],[1955,2000],[2000,2000],[2027,2000],
+      [2085,2010],[2085,1990],[1905,2050],[1955,2050]].map(([x,y])=>dominant(x,y)).join('')
+  })
+  assert.equal(ramps,'rbrbrbrb')
+  // The same native gradient must work under different object matrices and DPR.
+  const transformed = await page.evaluate(async () => {
+    const {CanvasPaint} = await import('palka/canvas-paint')
+    const {LinearGradient} = await import('palka/paint')
+    const {Matrix} = await import('palka/geometry')
+    const ctx = new OffscreenCanvas(240,240).getContext('2d')
+    const paints = new CanvasPaint()
+    const ramp = new LinearGradient({start:{x:0,y:0},end:{x:1,y:0},
+      transform:Matrix.translation(10,0),
+      stops:[{offset:0,color:'#f00'},{offset:1,color:'#00f'}]})
+    const box = {x:0,y:0,width:40,height:20}
+    const source = paints.resolve(ctx,ramp,box)
+    const result = []
+    for (const [a,b,c,d,tx,ty] of [[2,0,0,2,0,0],[0,4,-2,0,160,20],[-4,0,0,2,200,190]]) {
+      ctx.setTransform(a,b,c,d,tx,ty)
+      ctx.fillStyle = paints.resolve(ctx,ramp,box)
+      if (ctx.fillStyle !== source) throw Error('Expected cached gradient')
+      ctx.fillRect(0,0,40,20)
+      for (const x of [10,30]) {
+        const [r,,blue,alpha] = ctx.getImageData(a*x+c*10+tx,b*x+d*10+ty,1,1).data
+        result.push(alpha && r>245 ? 'start' : alpha && Math.abs(blue-r)<10 ? 'middle' : 'unexpected')
+      }
+    }
+    return result
+  })
+  assert.deepEqual(transformed,['start','middle','start','middle','start','middle'])
+  assert.equal(await page.evaluate(() => {window.stopStudio(); delete window.studioProbe; return window.stampDisposed}),true)
   assert.deepEqual(errors,[])
+})
+
+test('Studio: group, rotate, cancel, nest and ungroup with the pointer and keyboard',async t=>{
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const page = await browser.newPage({viewport:{width:1150,height:1100},deviceScaleFactor:2})
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.route('https://palka.test/**',route=>route.fulfill({path:'.'+new URL(route.request().url()).pathname}))
+  await page.goto('https://palka.test/index.html#studio')
+  const board = page.locator('.studio')
+  const canvas = board.locator('canvas').first()
+  const key = name=>page.keyboard.press(name)
+  const click = name=>board.getByRole('button',{name,exact:true}).click()
+  const status = ()=>board.locator('output').textContent()
+  const frame = ()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
+  const pixels = async ()=>{ await frame(); return canvas.evaluate(el=>el.toDataURL()) }
+  await frame()
+  const {x,y} = await canvas.boundingBox()
+  const move = (a,b)=>page.mouse.move(x+a,y+b)
+  const tap = (a,b)=>page.mouse.click(x+a,y+b)
+  await canvas.focus()
+  await key('Control+a')
+  await key('Delete')
+  await key('r')
+  for (const left of [140,240,480]) {
+    await move(left,180)
+    await page.mouse.down()
+    await move(left+60,220)
+    await page.mouse.up()
+  }
+  await key('v')
+  await tap(160,200)
+  await page.keyboard.down('Shift')
+  await tap(265,200)
+  await page.keyboard.up('Shift')
+  assert.match(await status(),/2 selected/)
+  const before = await pixels()
+  await key('Control+g')
+  assert.match(await status(),/Group selected · 2 objects/)
+  assert.ok(await pixels()===before)
+  await key('Escape')
+  await tap(160,200)
+  assert.match(await status(),/Group selected/)
+  await move(316,164)
+  await frame()
+  assert.equal(await canvas.evaluate(el=>el.style.cursor),'grab')
+  await page.mouse.down()
+  await move(256,296)
+  assert.ok(await pixels()!==before)
+  await key('Escape')
+  await page.mouse.up()
+  assert.ok(await pixels()===before)
+  await key('Control+z')
+  assert.match(await status(),/2 selected · 3 objects/)
+  await key('Control+Shift+z')
+  await move(316,164)
+  await page.mouse.down()
+  await page.keyboard.down('Shift')
+  await move(257,296)
+  await page.mouse.up()
+  await page.keyboard.up('Shift')
+  const turned = await pixels()
+  assert.ok(turned!==before)
+  await click('Undo')
+  assert.ok(await pixels()===before)
+  await click('Redo')
+  assert.ok(await pixels()===turned)
+  await key('Control+a')
+  await click('Group')
+  assert.match(await status(),/Group selected · 1 objects?/)
+  await click('Rotate 90°')
+  assert.ok(await pixels()!==turned)
+  await click('Undo')
+  assert.ok(await pixels()===turned)
+  await key('Control+Shift+g')
+  assert.match(await status(),/2 selected · 2 objects/)
+  await click('Ungroup')
+  assert.match(await status(),/3 selected · 3 objects/)
+  assert.ok(await pixels()===turned)
+  await key('Control+z')
+  assert.match(await status(),/2 selected · 2 objects/)
+  await key('Control+Shift+z')
+  assert.match(await status(),/3 selected · 3 objects/)
+  assert.deepEqual(errors,[])
+})
+
+test('Studio: embed a bitmap and a canvas once, reopen offline and render identical pixels',async t=>{
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const page = await browser.newPage()
+  const external = []
+  await page.route('**/*',route=>{
+    const url = new URL(route.request().url())
+    if (url.origin !== 'https://palka.test') {
+      external.push(url.href)
+      return route.abort()
+    }
+    return route.fulfill({path:'.'+url.pathname})
+  })
+  await page.goto('https://palka.test/index.html#studio')
+  const result = await page.evaluate(async()=>{
+    const {sampleAssets,landscape,mosaic} = await import('./examples/bitmap-paints.js')
+    const {Figure} = await import('./examples/studio/model.js')
+    const {encodeStudio,decodeStudio} = await import('./examples/studio/document.js')
+    const {CanvasPaint} = await import('palka/canvas-paint')
+    const {RectGeometry} = await import('palka/shapes')
+    const box = new RectGeometry(160,90)
+    const assets = sampleAssets()
+    const nodes = [landscape,mosaic,mosaic.with({asset:landscape.asset})].map(p=>new Figure(box,p))
+    const sources = [{kind:'external',id:'offline',url:'https://remote.test/private.png'}]
+    function pixels(assets,node) {
+      const ctx = new OffscreenCanvas(160,90).getContext('2d',{willReadFrequently:true})
+      // Compare texels without browser-dependent smoothing of canvas vs decoded PNG.
+      ctx.imageSmoothingEnabled = false
+      const paint = node.appearance.get('body').paint
+      const fill = new CanvasPaint({assets}).resolve(ctx,paint,node.bbox)
+      if (!fill) throw Error('Missing canvas paint')
+      ctx.fillStyle = fill
+      ctx.fillRect(0,0,160,90)
+      return ctx.getImageData(0,0,160,90).data
+    }
+    const before = nodes.map(n=>pixels(assets,n))
+    const raw = image=>{
+      const ctx = new OffscreenCanvas(image.width,image.height).getContext('2d',{willReadFrequently:true})
+      ctx.drawImage(image,0,0)
+      return ctx.getImageData(0,0,image.width,image.height).data
+    }
+    const equal = (a,b) => a.length===b.length && a.every((value,i)=>value===b[i])
+    const originals = new Map([landscape,mosaic].map(p=>[p.asset,raw(assets.get(p.asset).value)]))
+    const file = await encodeStudio({nodes,assets,sources})
+    assets.dispose()
+    file.assets.reverse()
+    const doc = decodeStudio(JSON.parse(JSON.stringify(file)))
+    const embedded = file.assets.filter(a=>a.kind==='embedded')
+    const images = await Promise.all(embedded.map(a=>doc.assets.load(a.id)))
+    const lossless = embedded.every(({id},i)=>equal(originals.get(id),raw(images[i])))
+    const identical = doc.nodes.map((node,i)=>{
+      const after = pixels(doc.assets,node)
+      return new Set(after).size>16 && equal(before[i],after)
+    })
+    await doc.assets.load('offline').catch(()=>{})
+    doc.assets.unload(landscape.asset)
+    const unchanged = JSON.stringify(await encodeStudio(doc)) === JSON.stringify(file)
+    doc.assets.dispose()
+    return {lossless,identical,unchanged,closed:images.every(image=>image.width===0),
+      types:embedded.map(a=>a.mime)}
+  })
+  assert.deepEqual(result,{lossless:true,identical:[true,true,true],unchanged:true,closed:true,types:['image/png','image/png']})
+  assert.ok(!external.includes('https://remote.test/private.png'))
+})
+
+test('Studio: native clipboard between two focused boards embeds the selected bitmap and undoes its import',async t=>{
+  const browser = await chromium.launch({channel:'chrome'})
+  t.after(()=>browser.close())
+  const page = await browser.newPage()
+  page.setDefaultTimeout(6000)
+  await page.route('**/*',route=>{
+    const url = new URL(route.request().url())
+    if (url.origin !== 'https://palka.test') return route.abort()
+    return route.fulfill({path:'.'+url.pathname})
+  })
+  await page.goto('https://palka.test/index.html#studio')
+  await page.evaluate(async()=>{
+    const {mountStudio} = await import('./examples/studio/editor.js')
+    window.closeSecond = mountStudio(document.body,{extensions:[api=>{
+      window.targetBoard = api
+      return {name:'probe',label:'Probe'}
+    }]})
+  })
+  const boards = page.locator('.studio')
+  const source = boards.first()
+  const target = boards.last()
+  await source.locator('canvas').first().focus()
+  await page.keyboard.press(']')
+  await source.locator('[data-do="image"]').click()
+  await source.locator('canvas').first().focus()
+  await page.keyboard.press('ControlOrMeta+c')
+  await target.locator('canvas').first().focus()
+  await page.keyboard.press('ControlOrMeta+v')
+  await page.waitForFunction(()=>{
+    const {assets,selection} = window.targetBoard
+    const id = selection.items[0]?.appearance.items[0].paint.asset
+    return id && id !== 'sunset' && assets.get(id)?.state === 'ready'
+  })
+  const state = ()=>page.evaluate(()=>[window.targetBoard.scene.root.children.length,window.targetBoard.assets.size])
+  assert.deepEqual(await state(),[24,3])
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.deepEqual(await state(),[23,2])
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  assert.deepEqual(await state(),[24,3])
+  await page.evaluate(()=>window.closeSecond())
 })

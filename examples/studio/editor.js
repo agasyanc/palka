@@ -1,9 +1,15 @@
+import { studioFiles } from './files.js'
+import { sampleAssets, landscape as photo, mosaic as pattern } from '../bitmap-paints.js'
+import { SolidPaint } from 'palka/paint'
+import { CanvasPaint } from 'palka/canvas-paint'
 import { nodesExtension } from './nodes.js'
 import { paintFrame, frameGrip } from './transform.js'
-import { Contour, penExtension } from './pen.js'
+import { penExtension } from './pen.js'
 import { Camera, CameraControls, HandTool } from 'palka/camera'
-import { CanvasSurface } from 'palka/canvas'
+import { CanvasSurface, CanvasPathCache } from 'palka/canvas'
 import { CanvasPipeline } from 'palka/canvas-pipeline'
+import { DomClipboard } from 'palka/dom-clipboard'
+import { StudioClipboard } from './clipboard.js'
 import { DomInput, observeSurface } from 'palka/dom'
 import { FrameScheduler } from 'palka/frame'
 import { Point } from 'palka/geometry'
@@ -11,33 +17,49 @@ import { RenderLayers } from 'palka/rendering'
 import { Renderer } from 'palka/scene'
 import { Tools } from 'palka/tools'
 import { Viewport } from 'palka/viewport'
-import { colors, Figure, studioModel, drawingTools, preview } from './model.js'
+import { Fill } from 'palka/appearance'
+import { visible, colors, Figure, Group, figures, studioModel, drawingTools, preview } from './model.js'
 
-function trace(sink,{kind,w,h}) {
-  if (kind === 'rectangle') sink.rect(0,0,w,h)
-  else if (kind === 'ellipse') sink.ellipse(w/2,h/2,w/2,h/2,0,0,Math.PI*2)
-  else {
-    sink.moveTo(0,0)
-    sink.lineTo(w,h)
-  }
+function applyStroke(ctx,item,tolerance=0) {
+  ctx.lineWidth = item.width + 2*tolerance
+  ctx.lineCap = item.cap
+  ctx.lineJoin = item.join
+  ctx.miterLimit = item.miterLimit
+  ctx.setLineDash(item.dash)
+  ctx.lineDashOffset = item.dashOffset
 }
 
-class Paint extends Renderer {
+class FigureRenderer extends Renderer {
+  constructor(paths,paints) { super(); this.paths = paths; this.paints = paints }
   render({ctx}, node) {
-    ctx.fillStyle = ctx.strokeStyle = node.color
-    ctx.beginPath()
-    trace(ctx,node)
-    if (node.kind !== 'line') return ctx.fill()
-    ctx.lineWidth = 4
-    ctx.lineCap = 'round'
-    ctx.stroke()
+    const curve = this.paths.get(node.geometry)
+    const alpha = ctx.globalAlpha
+    for (const item of node.appearance) {
+      if (!visible(item)) continue
+      const bounds = item.paint instanceof SolidPaint || item.paint.space === 'local' ? null : node.bbox
+      const source = this.paints.resolve(ctx,item.paint,bounds)
+      if (!source) continue
+      ctx.globalAlpha = alpha * item.opacity
+      ctx.globalCompositeOperation = 'source-over'
+      if (item.blendMode !== 'normal') ctx.globalCompositeOperation = item.blendMode
+      if (item instanceof Fill) {
+        ctx.fillStyle = source
+        ctx.fill(curve,item.rule)
+      } else {
+        applyStroke(ctx,item)
+        ctx.strokeStyle = source
+        ctx.stroke(curve)
+      }
+    }
   }
 }
 
-function highlight(ctx,node,zoom) {
-  const local = new Path2D()
-  if (node instanceof Contour) node.path.writeTo(local)
-  else trace(local,node)
+function highlight(ctx,node,zoom,paths) {
+  if (node instanceof Group) {
+    for (const child of node.children) highlight(ctx,child,zoom,paths)
+    return
+  }
+  const local = paths.get(node.geometry)
   const {a,b,c,d,tx,ty} = node.worldMatrix
   const path = new Path2D()
   path.addPath(local,{a,b,c,d,e:tx,f:ty})
@@ -58,15 +80,37 @@ const title = name => name[0].toUpperCase()+name.slice(1)
 const sample = event => ({...event, ...event.modifiers, pointer:new Point(event.worldX,event.worldY)})
 
 export function mountStudio(host, {extensions = []} = {}) {
+  let dispose
+  function replace(doc) {
+    const stage = document.createDocumentFragment()
+    const next = mountBoard(stage,extensions,doc,replace)
+    const canvas = stage.querySelector('canvas')
+    const previous = dispose
+    dispose = next
+    previous?.()
+    host.append(stage)
+    if (doc) canvas.focus({preventScroll:true})
+  }
+  replace()
+  return () => dispose()
+}
+
+function mountBoard(host,extensions,opened,replace) {
   const panel = document.createElement('section')
   panel.className = 'studio'
   panel.setAttribute('aria-label','Studio drawing editor')
   panel.innerHTML = `
     <div class="studio-row">
+      <div role="group" aria-label="Document">
+        <button type="button" data-file="open" aria-keyshortcuts="Control+O Meta+O">Open</button>
+        <button type="button" data-file="save" aria-keyshortcuts="Control+S Meta+S">Save</button>
+        <input hidden type="file" accept=".json,application/json" aria-label="Open Studio document">
+      </div>
       <div role="group" aria-label="Drawing tools">
       </div>
       <div role="group" aria-label="Edit">
-        <button data-do="duplicate">Duplicate</button><button data-do="undo">Undo</button><button data-do="redo">Redo</button><button data-do="remove">Delete</button>
+        <button data-do="group">Group</button><button data-do="ungroup">Ungroup</button><button data-do="rotate">Rotate 90°</button>
+        <button data-do="convert">Convert to path</button><button data-do="duplicate">Duplicate</button><button data-do="undo">Undo</button><button data-do="redo">Redo</button><button data-do="remove">Delete</button>
       </div>
     </div>
     <div class="studio-stage">
@@ -78,6 +122,13 @@ export function mountStudio(host, {extensions = []} = {}) {
         ${Object.entries(colors).map(([name,value]) =>
           `<button aria-label="${name}" title="${name}" style="--paint:${value}" data-color="${value}"></button>`).join('')}
       </div>
+      <div role="group" aria-label="Appearance">
+        <button data-do="image">Image</button><button data-do="pattern">Pattern</button>
+        <button data-do="layer" title="Apply a layered appearance">Layered</button>
+        <button data-do="link" title="Share the first selected figure’s style">Link style</button>
+        <button data-do="shared" aria-pressed="false" title="Apply appearance edits to every linked figure">Edit shared</button>
+        <button data-do="detach">Detach</button>
+      </div>
       <output></output>
       <div role="group" aria-label="Zoom">
         <button data-do="out" aria-label="Zoom out">−</button><span></span><button data-do="in" aria-label="Zoom in">+</button>
@@ -85,24 +136,49 @@ export function mountStudio(host, {extensions = []} = {}) {
       </div>
     </div>
     <p id="studio-help">V Move · N Nodes · H Hand · R Rectangle · E Ellipse · L Line · P Pen · Hold Space to pan · Wheel to zoom · Shift to constrain · Alt to draw from center · Escape to cancel</p>
+    <p role="status" data-file-message hidden></p>
     <p data-hint hidden></p>
     <details><summary>Keyboard and selection</summary>
-      <p>Focus the board. Enter adds a shape at the center. In Move, [ and ] cycle objects, Shift adds to the selection, and arrows move it. Shift + arrows moves ten units. Drag empty space for a selection box. Ctrl or ⌘ + A selects all. Alt-drag copies. Ctrl/⌘ + C, V and D copy, paste and duplicate in this board. Hold Ctrl/⌘ to bypass snapping. Drag a grip to resize, Shift keeps proportions and Alt scales from center. Delete removes selected shapes. Ctrl or ⌘ + Z undoes, Shift redoes. In Hand, arrows pan. + and − zoom, 0 fits the drawing.</p>
+      <p>Focus the board. Enter adds a shape at the center. In Move, [ and ] cycle objects, Shift adds to the selection, and arrows move it. Shift + arrows moves ten units. Drag empty space for a selection box. Ctrl or ⌘ + A selects all. Alt-drag copies. Ctrl/⌘ + C, V and D copy, paste and duplicate. Copy and paste also work between Studio boards. Hold Ctrl/⌘ to bypass snapping. Drag a grip to resize, Shift keeps proportions and Alt scales from center. Drag the round grip to rotate. Shift snaps to 15°. Ctrl/⌘ + G groups, Ctrl/⌘ + Shift + G ungroups one level. Delete removes selected shapes. Ctrl or ⌘ + Z undoes, Shift redoes. In Hand, arrows pan. + and − zoom, 0 fits the drawing.</p>
     </details>`
   host.append(panel)
   const [canvas,overlay] = panel.querySelectorAll('canvas')
   const art = new CanvasSurface(canvas.getContext('2d'))
   const guides = new CanvasSurface(overlay.getContext('2d'))
-  const paint = new Paint()
+  const paths = new CanvasPathCache(g => g.geometryVersion ?? 0)
+  // Imported IDs can coincide with the two gallery swatches.
+  const swatch = paint => opened?.assets.get(paint.asset) ? paint.with({asset:crypto.randomUUID()}) : paint
+  const landscape = swatch(photo), mosaic = swatch(pattern)
+  const assets = sampleAssets(opened?.assets,landscape,mosaic)
+  const doc = opened ?? {assets}
+  const paints = new CanvasPaint({assets})
+  const paint = new FigureRenderer(paths,paints)
+  const hit = document.createElement('canvas').getContext('2d')
+  function paintHit(node,{x,y},tolerance) {
+    const curve = paths.get(node.geometry)
+    for (const item of node.appearance) {
+      if (!visible(item) || !paints.supports(item.paint)) continue
+      if (item instanceof Fill) {
+        if (hit.isPointInPath(curve,x,y,item.rule)) return true
+      } else {
+        applyStroke(hit,item,tolerance)
+        if (hit.isPointInStroke(curve,x,y)) return true
+      }
+    }
+    return false
+  }
   const pipeline = new CanvasPipeline()
   pipeline.registerDefault(Figure,paint)
-  const {scene,selection,history,move,press,pick,add,remove,change,guides:matches,copy,paste,duplicate} = studioModel()
+  const model = studioModel(opened?.nodes,paintHit)
+  const {scene,selection,history,move,press,pick,add,remove,group,ungroup,rotate,convert,change,
+    canLink,commonStyle,link,detach,recolor,layer,guides:matches,duplicate} = model
   const camera = new Camera({minZoom:0.02,maxZoom:64})
   const view = new Viewport({camera})
   const controls = new CameraControls(camera)
   const hand = new HandTool(controls,{fit:box => view.fit(box)})
+  let shared = null
   let color = colors.Coral
-  const api = {scene,selection,history,view,pipeline,pick,add,remove,change,color:() => color,refresh}
+  const api = {scene,selection,history,view,pipeline,paths,paints,assets,pick,add,remove,group,ungroup,rotate,change,color:() => color,refresh}
   const extensionsList = [penExtension,nodesExtension,...extensions].map(create => create(api))
   const shapes = drawingTools(() => color)
   const tools = new Tools(api,[move,hand,...shapes,...extensionsList])
@@ -130,14 +206,18 @@ export function mountStudio(host, {extensions = []} = {}) {
     layers.invalidate()
     frames.request()
   }
-  const buttons = [...panel.querySelectorAll('button')]
+  const buttons = [...panel.querySelectorAll('button:not([data-file])')]
   const status = panel.querySelector('output')
   const percent = panel.querySelector('span')
   let draft, last, release, hover, initialized = false
   const center = () => new Point(view.width/2,view.height/2)
   function fit() {
     scene.root.updateWorldMatrix()
-    const bounds = scene.root.children.reduce((box,n) => box ? box.expand(n.world_bbox) : n.world_bbox,null)
+    let bounds = null
+    for (const node of scene.root.children) {
+      const box = node.world_visual_bbox
+      if (box) bounds = bounds ? bounds.expand(box) : box
+    }
     if (bounds) view.fit(bounds,{padding:48,maxZoom:2,emptyExtent:100})
     else view.center(new Point(),1)
   }
@@ -169,11 +249,11 @@ export function mountStudio(host, {extensions = []} = {}) {
       if (pointer && active === move) grip = frameGrip(selection.world_bbox,pointer,zoom)
       const control = pointer && active.controlAt?.(pointer)
       const node = pointer && !grip && !control && pick({pointer},zoom)
-      const candidate = node && (active === move || node instanceof Contour)
-      if (candidate) highlight(ctx,node,zoom)
-      canvas.style.cursor = grip ? grip.axis+'-resize' : control || candidate ? 'move' : 'default'
+      const candidate = node && (active === move || node?.path)
+      if (candidate) highlight(ctx,node,zoom,paths)
+      canvas.style.cursor = grip?.type === 'rotate' ? 'grab' : grip ? grip.axis+'-resize' : control || candidate ? 'move' : 'default'
     }
-    if (active === move) paintFrame(ctx,selection.world_bbox,zoom,matches,visible,grip?.axis)
+    if (active === move) paintFrame(ctx,selection.world_bbox,zoom,matches,visible,grip?.type==='rotate' ? 'rotate' : grip?.axis)
     else if (tools.active.name !== 'nodes') {
       for (const node of selection.items) ctx.strokeRect(...node.world_bbox.expanded(4/zoom).to_xywh)
     }
@@ -195,22 +275,43 @@ export function mountStudio(host, {extensions = []} = {}) {
     canvas.style.cursor = active.cursor ?? (active === move ? 'default' : 'crosshair')
     hint.hidden = !active.hint
     if (hint.textContent !== (active.hint ?? '')) hint.textContent = active.hint ?? ''
-    const ink = active === move && nodes.length ? nodes[0].color : color
-    const mixed = active === move && nodes.some(n => n.color !== ink)
+    const leaves = figures(nodes)
+    const style = active === move ? commonStyle(leaves) : null
+    if (shared !== style) shared = null
+    const ink = active === move && leaves.length ? leaves[0].color : color
+    const mixed = active === move && leaves.some(n => n.color !== ink)
     for (const button of buttons) {
       const {tool,color:swatch,do:action} = button.dataset
       if (tool || swatch) button.setAttribute('aria-pressed',String(tool ? tool === active.name : !mixed && ink === swatch))
-      button.disabled = !!last || ((action === 'remove' || action === 'duplicate') && !nodes.length) ||
+      if (action === 'shared') button.setAttribute('aria-pressed',String(!!shared))
+      button.disabled = !!last ||
+        (action === 'group' && (active !== move || nodes.length<2)) ||
+        (action === 'ungroup' && (active !== move || !nodes.some(n=>n instanceof Group))) ||
+        (action === 'rotate' && (active !== move || !nodes.length)) ||
+        (action === 'shared' && !style) ||
+        (action === 'link' && (active !== move || !canLink(leaves))) ||
+        (action === 'detach' && (active !== move || !leaves.some(n => n.shape.style))) ||
+        (['layer','image','pattern'].includes(action) && (active !== move || !nodes.length)) || ((action === 'remove' || action === 'duplicate') && !nodes.length) ||
+        (action === 'convert' && !nodes.some(n => n.geometry?.toPath)) ||
         (action === 'undo' && !history.canUndo) || (action === 'redo' && !history.canRedo)
     }
     const label = nodes.length === 1 ? title(nodes[0].kind)+' selected' : nodes.length+' selected'
-    const message = label+' · '+scene.root.children.length+' objects'
+    const count = scene.root.children.length
+    const message = label+' · '+count+(count===1 ? ' object' : ' objects')+(style ? shared ? ' · Editing shared style' : ' · Linked' : '')
     if (message !== status.textContent) status.textContent = message
     layers.invalidate(overlayLayer)
     frames.request()
   }
   const actions = {
     in: () => camera.zoomAt(center(),1.25), out: () => camera.zoomAt(center(),0.8),
+    convert() {
+      convert()
+      tools.activate(selection.items.length === 1 ? 'nodes' : 'move')
+    },
+    image:()=>recolor(landscape,!!shared), pattern:()=>recolor(mosaic,!!shared),
+    link, detach, layer:() => layer(!!shared),
+    shared:() => { shared = shared ? null : commonStyle() },
+    group, ungroup, rotate:()=>rotate(Math.PI/2),
     fit, remove, duplicate, undo: () => history.undo(), redo: () => history.redo()
   }
   for (const button of buttons) {
@@ -220,7 +321,7 @@ export function mountStudio(host, {extensions = []} = {}) {
       if (tool) tools.activate(tool)
       else if (swatch) {
         color = swatch
-        if (tools.active === move) change(node => node.applySnapshot({position:node.position,color}))
+        if (tools.active === move) recolor(color,!!shared)
       } else actions[action]()
       canvas.focus({preventScroll:true})
       refresh()
@@ -259,7 +360,7 @@ export function mountStudio(host, {extensions = []} = {}) {
       drag(input)
       draft ??= tool.preview
       tool.pointerup()
-      if (draft.kind !== 'line' || draft.w || draft.h) add(draft)
+      if (draft.kind !== 'line' || draft.geometry.dx || draft.geometry.dy) add(draft)
     }
     draft = last = null
     refresh()
@@ -269,7 +370,7 @@ export function mountStudio(host, {extensions = []} = {}) {
     dblclick(e) {
       if (tools.active !== move) return
       const node = pick(sample(e),view.zoom)
-      if (!(node instanceof Contour)) return
+      if (!node?.path) return
       selection.select(node)
       tools.activate('nodes')
       refresh()
@@ -314,7 +415,11 @@ export function mountStudio(host, {extensions = []} = {}) {
     if (e.code === 'Space') endHand()
     else if (last && ['Alt','Shift','Meta','Control'].includes(e.key)) drag(modified(e))
   }
+  const files = studioFiles(panel,doc,model,{
+    replace,pending:()=>!!last || extensionsList.some(tool=>tool.pending)
+  })
   canvas.onkeydown = e => {
+    if (files.shortcut(e)) return
     const key = e.key.toLowerCase()
     const primary = e.ctrlKey || e.metaKey
     if (key === 'escape') {
@@ -323,14 +428,20 @@ export function mountStudio(host, {extensions = []} = {}) {
       else if (!tools.cancel()) { tools.activate('move'); selection.clear() }
     } else if (last) {
       if (['Alt','Shift','Meta','Control'].includes(e.key)) drag(modified(e))
-      else if (![' ','z','a'].includes(key)) return
+      else if (![' ','z','a','g'].includes(key)) return
     } else if (tools.active.keydown?.(e)) {
       e.preventDefault()
       refresh()
       return
     } else if (primary && key === 'z') actions[e.shiftKey ? 'redo' : 'undo']()
-    else if (primary && key === 'c') copy()
-    else if (primary && key === 'v') paste()
+    else if (primary && key === 'g' && tools.active === move) {
+      if (!e.repeat) actions[e.shiftKey ? 'ungroup' : 'group']()
+    }
+    // macOS only dispatches native clipboard events for Command shortcuts.
+    else if (e.ctrlKey && !e.metaKey && /Mac/.test(navigator.platform) && (key === 'c' || key === 'v')) {
+      if (key === 'c') clipboard.copyLocal()
+      else model.paste()
+    }
     else if (primary && key === 'd') duplicate()
     else if (primary && key === 'a') { tools.activate('move'); selection.select(scene.root.children) }
     else if (primary) return
@@ -364,6 +475,28 @@ export function mountStudio(host, {extensions = []} = {}) {
     e.preventDefault()
     refresh()
   }
+  const clipboard = new StudioClipboard(model,doc)
+  const bridge = new DomClipboard(canvas,{
+    copy(transfer) {
+      if (last) return false
+      try {
+        const text = clipboard.copy()
+        if (!text) return false
+        transfer.setData('text/plain',text)
+        return true
+      } catch { status.textContent = 'Could not copy selection'; return false }
+    },
+    paste(data) {
+      if (last) return false
+      try {
+        if (!clipboard.paste(data.getText())) return false
+        refresh()
+        return true
+      } catch { status.textContent = 'Could not paste this selection'; return true }
+    }
+  })
+  bridge.attach()
+  const stopAssets = assets.watch(invalidateScene)
   const stopScene = scene.watch('update',invalidateScene)
   const stopView = view.watch('change',invalidateScene)
   window.addEventListener('blur',endHand)
@@ -377,15 +510,20 @@ export function mountStudio(host, {extensions = []} = {}) {
   refresh()
   return () => {
     window.removeEventListener('blur',endHand)
+    files.dispose()
+    bridge.destroy()
     input.dispose()
     endHand()
     stopSize()
     stopView()
     stopScene()
+    stopAssets()
     tools.dispose()
     for (const tool of extensionsList) tool.dispose?.()
     selection.clear()
+    for (const node of [...scene.root.children]) scene.remove(node,true)
     scene.dispose()
+    assets.dispose()
     view.destroy()
     frames.destroy()
     panel.remove()

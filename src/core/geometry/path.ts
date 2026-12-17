@@ -4,6 +4,8 @@ export interface PathSink {
   lineTo(x: number, y: number): void
   quadraticCurveTo(cx: number, cy: number, x: number, y: number): void
   bezierCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): void
+  /** Optional native arc. Producers must supply a fallback for basic sinks. */
+  ellipse?(x: number, y: number, rx: number, ry: number, rotation: number, start: number, end: number): void
   closePath(): void
 }
 

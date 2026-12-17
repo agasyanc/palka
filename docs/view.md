@@ -458,6 +458,8 @@ and `cancelAnimationFrame` for another window, a custom loop or tests.
 
 ### Surface dimensions
 
+For WebGL 2, [WebGLSurface](webgl.md) consumes the same metrics as CanvasSurface.
+
 Use `observeSurface` from `palka/dom` on the layout container. It reports
 CSS size and integer buffer dimensions on resize or display density changes.
 Keep input and Camera in CSS units. Scale Canvas drawing by the effective
@@ -494,9 +496,15 @@ public names before loading the application.
     "palka/animation-handles": "/palka/animation-handles.js",
     "palka/bezier": "/palka/bezier.js",
     "palka/camera": "/palka/camera.js",
+    "palka/webgl-pipeline": "/palka/webgl-pipeline.js",
+    "palka/webgl": "/palka/webgl.js",
     "palka/canvas": "/palka/canvas.js",
+    "palka/canvas-paint": "/palka/canvas-paint.js",
     "palka/canvas-pipeline": "/palka/canvas-pipeline.js",
     "palka/clipboard": "/palka/clipboard.js",
+    "palka/assets": "/palka/assets.js",
+    "palka/paint": "/palka/paint.js",
+    "palka/appearance": "/palka/appearance.js",
     "palka/color": "/palka/color.js",
     "palka/dom": "/palka/dom.js",
     "palka/dom-clipboard": "/palka/dom-clipboard.js",
@@ -515,8 +523,10 @@ public names before loading the application.
     "palka/notifications": "/palka/notifications.js",
     "palka/number": "/palka/number.js",
     "palka/path": "/palka/path.js",
+    "palka/shapes": "/palka/shapes.js",
     "palka/preview": "/palka/preview.js",
     "palka/properties": "/palka/properties.js",
+    "palka/serialization": "/palka/serialization.js",
     "palka/registry": "/palka/registry.js",
     "palka/rendering": "/palka/rendering.js",
     "palka/scene": "/palka/scene.js",

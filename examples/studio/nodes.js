@@ -4,7 +4,6 @@ import { Selection, MarqueeInteraction } from 'palka/selection'
 import { MoveTool } from 'palka/tools'
 import { TranslateInteraction } from 'palka/transform'
 import { vertexEdit } from '../vertex-edit.js'
-import { Contour } from './pen.js'
 
 function controls(node) {
   const handles = [], anchors = []
@@ -29,8 +28,8 @@ export function nodesExtension({selection,view,history,pick}) {
   function reset() { vertices.clear(); focus = owner = null }
   function current() {
     const node = selection.items.length === 1 ? selection.items[0] : null
-    if (owner !== node) reset()
-    if (!(node instanceof Contour)) return null
+    if (owner !== node || !node?.path) reset()
+    if (!node?.path) return null
     owner = node
     return node
   }
@@ -74,7 +73,7 @@ export function nodesExtension({selection,view,history,pick}) {
       if (hit) previous = begin(node,hit,input)
       else {
         const target = pick(input,view.zoom)
-        if (node && (target === node || !(target instanceof Contour))) {
+        if (node && (target === node || !target?.path)) {
           previous = focus
           focus = null
           const anchors = controls(node).filter(c => c.part === 'anchor')
@@ -86,7 +85,7 @@ export function nodesExtension({selection,view,history,pick}) {
           if (!input.shift && !input.alt) vertices.clear()
         } else {
           reset()
-          if (target instanceof Contour) selection.select(target)
+          if (target?.path) selection.select(target)
           else selection.clear()
         }
       }

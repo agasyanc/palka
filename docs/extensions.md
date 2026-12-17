@@ -55,7 +55,7 @@ privileges. This pattern assumes trusted code.
 | Keyframes and interpolation | Pure sampling of tracks at an explicit time | Animatable properties, expressions and editing rules |
 | Bitmap animation | A time-to-asset lookup and bounded frame cache | Asset locations, missing-frame policy and storage |
 | Video | A frame sink with timestamps, backpressure, finish and abort | Output settings, codec selection and destination |
-| Serialization | Versioned readers and writers for known document types | IDs, schema migrations and preservation of unknown data |
+| [Serialization](serialization.md) | Class registration, versioned records and ordered migration steps | Stable IDs, payload validation, migration logic and preservation of unknown data |
 | Collaboration | Replaceable transport and presence service | Conflict rules, permission checks, persistence and local undo |
 
 Promote an example to a public component when two editors can use it with the
@@ -174,8 +174,8 @@ Release pending frames on cancellation. Browser repaint timing belongs to previe
 ## Shared documents
 
 Run `node examples/board.mjs` after building. The [example](../examples/board.mjs) uses a [shared model](../examples/board.js) that
-stores ordered strokes, stable IDs, local points and origins. A schema version
-selects the decoder. A separate set of applied operation IDs survives reload.
+stores ordered strokes, stable IDs, local points and origins. The [Board codec](serialization.md#existing-file-formats)
+keeps the original version 1 file layout. A separate set of applied operation IDs survives reload.
 Each replica owns a camera and a local history. Neither is serialized into the board.
 
 ```json

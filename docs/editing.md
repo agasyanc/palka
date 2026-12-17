@@ -101,7 +101,7 @@ commit must roll back its own document changes. A second press while active thro
 
 ### Shape tool
 
-[Try Shapes in the gallery](https://agasyanc.github.io/palka/#shapes) · [SVG example](../examples/shapes.js)
+[Try Shapes in the gallery](https://agasyanc.github.io/palka/#shapes) · [SVG example](../examples/shapes.js) · [Shape geometry and conversion](path.md#parametric-shapes)
 
 `ShapeTool<T>` turns a press and a drag into a normalized world rectangle.
 Its factory receives these bounds and returns a preview. Keep the factory

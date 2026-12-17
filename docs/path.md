@@ -24,6 +24,73 @@ inserted vertex. Use `close()`, `open()` and `remove(id)` for structural
 edits. `writeTo(sink)` emits absolute commands including a curved closing
 edge. A contour with fewer than two vertices has no splittable edge.
 
+## Parametric shapes
+
+[Try Studio](https://agasyanc.github.io/palka/#studio) · [Compare storage in Shapes](https://agasyanc.github.io/palka/#shapes)
+
+Use `palka/shapes` for immutable local geometry. The module needs `palka/appearance`, `palka/color`, `palka/events`, `palka/paint`, `palka/path`,
+`palka/bezier` and `palka/geometry` in a [browser import map](view.md#import-map).
+These examples use short imports from this checkout. For a scoped npm build
+use `@agasyanc/palka/shapes` when available.
+
+| Constructor | Local coordinates | Result of `toPath()` |
+| --- | --- | --- |
+| `new RectGeometry(width, height)` | From (0, 0) to (width, height) | Four corners, closed |
+| `new EllipseGeometry(width, height)` | Inscribed in the same box, starting at the rightmost point | Four cubic quarters with mirrored handles, closed |
+| `new LineGeometry(dx, dy)` | From (0, 0) to a signed endpoint | Two anchors, open |
+
+Pass finite dimensions. Width and height may be zero and must be non-negative.
+Keep the origin, rotation and signed scale on your object. A negative line
+delta preserves the order of its endpoints even though the bounding box is normalized.
+
+```js
+import { EllipseGeometry, LineGeometry } from 'palka/shapes'
+import { Point } from 'palka/geometry'
+
+const line = new LineGeometry(-30, 10)
+console.log(line.bounds.to_xywh) // [-30, 0, 30, 10]
+
+const ellipse = new EllipseGeometry(120, 80)
+const path = ellipse.toPath()
+const right = path.vertex(0)
+path.update(right.id, { position: new Point(140, 40) })
+console.log(ellipse.bounds.width, path.bounds.width) // 120 140
+```
+
+All three implement `ShapeGeometry`. Call `writeTo(sink)` to draw or export
+without constructing editable vertices. For example, in a browser:
+
+```js
+const outline = new Path2D()
+ellipse.writeTo(outline)
+ctx.fill(outline)
+```
+
+A sink with the optional Canvas-compatible `ellipse` method receives a native
+ellipse. A basic sink and the editable path use the same four cubic Béziers.
+This is an approximation. Keep the parameters if exact radii matter. For
+animation, sample dimensions for each frame and convert only when the user
+needs vertices. A conversion does not automatically transfer parameter tracks.
+
+Each conversion creates an independent `Path`. Default vertex IDs are local
+to that path. Pass `shape.toPath(() => crypto.randomUUID())` to choose another
+ID policy. The path uses the same factory for later insertions. Keep the
+converted path in the history command so redo restores the same IDs.
+
+## Local bounds
+
+`path.bounds` returns a frozen local rectangle, or `null` for an empty path.
+One anchor has zero width and height. Curves include interior extrema and the
+closing edge when closed. Unused handles at open ends have no effect.
+The first read after a geometry change scans the contour. Subsequent reads
+reuse the same box. Call `bounds.copy()` if you need to modify it.
+
+For an existing model, import `pathBounds` from `palka/path` and pass a
+reader with `size`, `closed` and `vertex(index)`. The helper does one pass
+without copying the contour or maintaining a cache. Handle coordinates are
+offsets relative to the anchor. Compute stroke expansion, world transforms
+and screen-space hit tolerance separately.
+
 ## Adapting a document
 
 - `PathReader` supplies size, closure, indexed vertices, ID lookup and

@@ -7,6 +7,10 @@
     "emitDeclarationOnly": true,
     "outDir": "dist/types",
     "paths": {
+      "palka/assets": ["./src/core/assets.ts"],
+      "palka/paint": ["./src/core/paint.ts"],
+      "palka/appearance": ["./src/core/appearance.ts"],
+      "palka/path": ["./src/core/path.ts"],
       "palka/motion": ["./src/core/motion.ts"],
       "palka/bezier": ["./src/core/bezier.ts"],
       "palka/animation": ["./src/core/animation.ts"],

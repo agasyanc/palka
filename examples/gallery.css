@@ -130,3 +130,41 @@ button:disabled { opacity: .48; cursor: default }
   .studio button { padding:7px; font-size:13px }
   .studio output { order:3; width:100% }
 }
+
+.paint-lab { font-size: 15px; font-variant-numeric: tabular-nums }
+.paint-lab canvas { display: block; width: 100%; height: clamp(285px,42vw,400px); margin: 18px 0 6px; touch-action: none }
+.paint-lab .actions, .paint-lab label, .paint-time { display: flex; align-items: center; gap: 9px }
+.paint-lab .actions:first-child label { margin-right: auto }
+.paint-lab input, .paint-lab select { margin: 0; width: auto; font: inherit; color: inherit; background: white; border: 1px solid #bbb9ce; border-radius: 8px; padding: 7px }
+.paint-lab input[type=color] { padding: 2px; width: 44px; height: 38px; cursor: pointer }
+.paint-lab input[type=number] { width: 4.7em }
+.paint-lab input[type=range] { flex: 1; min-width: 42px; padding: 0; cursor: pointer }
+.paint-lab [data-play] { min-width: 70px; color: white; background: #503ab1 }
+.paint-time { margin-top: 18px; padding-top: 16px; border-top: 1px solid #dedde6 }
+.paint-time output { min-width: 48px; text-align: right }
+.paint-lab p { margin: 14px 0 0; color: #514d63; font-size: 14px }
+.paint-lab :focus-visible { outline: 3px solid #503ab1; outline-offset: 3px }
+
+.asset-lab { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); gap: 20px; font-size: 14px }
+.asset-lab h2 { font-size: 18px; margin: 0 0 10px }
+.asset-lab canvas { display: block; width: 100%; background: #f5f3fc; border-radius: 12px; margin-bottom: 12px }
+.asset-lab canvas[tabindex] { touch-action: none; cursor: crosshair }
+.asset-lab input { flex: 1; min-width: 46px; margin: 0 }
+.asset-lab span { font-variant-numeric: tabular-nums }
+.asset-lab :focus-visible { outline: 3px solid #503ab1; outline-offset: 3px }
+.asset-lab p { grid-column: 1 / -1; color: #514d63; margin: 0 }
+.paint-lab [hidden] { display: none }
+
+.shader-lab canvas { aspect-ratio: 2; display: block; width: 100%; margin: 18px 0; border-radius: 12px }
+.shader-lab select { padding: 6px; border: 1px solid #878395; border-radius: 7px; font: inherit; color: inherit; background: white }
+.shader-lab label { display: flex; align-items: center; gap: 8px }
+.shader-lab label:has(input) { flex: 1 1 170px }
+.shader-lab input { min-width: 0; margin: 0 }
+.shader-lab [role=status] { margin-top: 12px; color: #514d63; font-size: 14px }
+
+.pipelines .passes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+.pipelines figure { margin: 0 0 16px }
+.pipelines figcaption { margin-bottom: 6px; font-weight: 600 }
+.pipelines canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #11152a }
+.pipelines input { margin: 6px 0 12px }
+.pipelines input[type=checkbox] { width: auto; margin: 0 }

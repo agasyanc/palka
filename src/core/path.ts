@@ -1,5 +1,5 @@
-import { Point, snapDirection, type PathSink, type PathSource } from 'palka/geometry'
-import { moveHandle, splitCubic, type HandleMode } from 'palka/bezier'
+import { Point, Rectangle, snapDirection, type PathSink, type PathSource } from 'palka/geometry'
+import { cubicExtrema, cubicPoint, moveHandle, splitCubic, type HandleMode } from 'palka/bezier'
 
 export interface PathVertex {
   readonly id: string
@@ -49,6 +49,40 @@ export interface PathReader extends PathSource {
   readonly closed: boolean
   vertex(index: number): PathVertex
   indexOf(id: string): number
+}
+
+/** Tight local bounds without stroke or transform. Includes the closing cubic. */
+export function pathBounds(path: Pick<PathReader, 'size' | 'vertex' | 'closed'>): Rectangle | null {
+  const {size, closed} = path
+  if (!size) return null
+  const first = path.vertex(0)
+  let left = first.position.x, top = first.position.y, right = left, bottom = top
+  function include({x, y}: Point): void {
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x)
+    bottom = Math.max(bottom, y)
+  }
+  function outside({x, y}: Point): boolean {
+    return x < left || x > right || y < top || y > bottom
+  }
+  let a = first
+  for (let i = 1; i < size + Number(closed && size > 1); i++) {
+    const b = i === size ? first : path.vertex(i)
+    include(b.position)
+    if (a.outgoing || b.incoming) {
+      const curve = {
+        p0: a.position, p1: a.outgoing ? a.position.add(a.outgoing) : a.position,
+        p2: b.incoming ? b.position.add(b.incoming) : b.position, p3: b.position
+      }
+      // A cubic lies inside the convex hull of its controls.
+      if (outside(curve.p1) || outside(curve.p2)) {
+        for (const t of cubicExtrema(curve, 0)) include(cubicPoint(curve, t))
+      }
+    }
+    a = b
+  }
+  return new Rectangle(left, top, right - left, bottom - top)
 }
 
 type Fields = Partial<VertexGeometry>
@@ -125,6 +159,8 @@ export class Path implements EditablePath {
   private loop: boolean
   private geometry = 0
   private topology = 0
+  private boundsVersion = -1
+  private cachedBounds: Rectangle | null = null
 
   constructor(options: PathOptions = {}) {
     this.createId = options.createId ?? (() => {
@@ -144,6 +180,15 @@ export class Path implements EditablePath {
   get size(): number { return this.rows.length }
   get closed(): boolean { return this.loop }
   get geometryVersion(): number { return this.geometry }
+  get bounds(): Rectangle | null {
+    if (this.boundsVersion !== this.geometry) {
+      const box = pathBounds(this)
+      this.cachedBounds = box && Object.freeze(box)
+      this.boundsVersion = this.geometry
+    }
+    return this.cachedBounds
+  }
+
   get topologyVersion(): number { return this.topology }
 
   vertex(index: number): PathVertex {

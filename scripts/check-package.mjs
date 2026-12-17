@@ -26,27 +26,132 @@ try {
   assert.deepEqual(installed.exports, pkg.exports)
   assert.equal(installed.license, 'MIT')
   for (const file of ['LICENSE', 'README.md', 'index.html', 'examples/gallery.js', 'docs/assets/palka-dark.png', 'docs/assets/palka-light.png',
+    'examples/pipelines.js', 'docs/webgl-pipeline.md', 'docs/webgl.md', 'examples/shader.js', 'examples/shader-renderer.js', 'docs/shader.md',
     'examples/vertex-edit.js', 'examples/studio/nodes.js', 'examples/studio/transform.js',
-    'examples/studio/editor.js', 'examples/studio/model.js', 'examples/studio/pen.js', 'docs/studio.md',
-    'examples/paths.js', 'examples/layers/index.html', 'examples/board.mjs', 'examples/motion.js']) {
+    'examples/studio/editor.js', 'examples/studio/files.js', 'examples/studio/model.js', 'examples/studio/pen.js', 'docs/studio.md',
+    'examples/bitmap-paints.js', 'examples/assets.js', 'docs/assets.md', 'examples/paint.js', 'docs/paint.md', 'examples/paths.js', 'examples/layers/index.html', 'examples/board.mjs', 'examples/board.js', 'examples/studio/serialization.js', 'examples/studio/document.js', 'examples/studio/clipboard.js', 'docs/serialization.md', 'examples/motion.js']) {
     const contents = readFileSync(join(root, file))
     if (name === pkg.name || !/\.(?:html|m?js)$/.test(file)) assert.deepEqual(contents, readFileSync(file), file)
     else assert.ok(contents.length, file)
   }
 
   execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import {PaintModel, previewTrack} from './node_modules/${name}/examples/paint.js'
+    const sample = new PaintModel()
+    const preview = previewTrack(sample.paint,sample.selected)
+    if (preview(2) === sample.paint || preview(4) !== sample.paint) throw Error('Paint preview')
     import {studioModel} from './node_modules/${name}/examples/studio/model.js'
-    const { scene, selection, remove, history } = studioModel()
+    const { scene, selection, remove, history, group, rotate, ungroup } = studioModel()
     const first = scene.root.children[0]
     selection.select(first)
     remove()
     history.undo()
     if (!first || scene.root.children[0] !== first) throw Error('Studio undo')
+    selection.select(scene.root.children.slice(0,2))
+    group()
+    rotate(Math.PI/2)
+    ungroup()
+    if (selection.items[0] !== first) throw Error('Studio ungroup')
+    history.undo()
+    if (selection.items[0].kind !== 'group') throw Error('Studio group restoration')
   `], { cwd: dir, stdio: 'inherit' })
   execFileSync(process.execPath, [join(root, 'examples/board.mjs')], { cwd: dir, stdio: 'inherit' })
   assert.deepEqual(readFileSync(join(root, 'dist/ui.css')), readFileSync('src/core/ui.css'))
-  // The standalone clipboard entry must be usable without TypeScript's DOM library.
+  // Check standalone entries without TypeScript's DOM library.
   writeFileSync(join(dir, 'clipboard.ts'), `
+    import { Codec, Serializer, EncodeContext, DecodeContext, PreservedData, UnsupportedRecordError, type Reference, type SerializedRecord } from '${name}/serialization'
+    {
+      class Title { constructor(readonly text: string) {} }
+      class TitleCodec extends Codec<Title> {
+        readonly type = 'sample.title'
+        readonly space = 'title'
+        id(title: Title) { return title.text }
+        readonly version = 2
+        encode(title: Title) { return {text:title.text} }
+        decode(data: unknown) {
+          if (!data || typeof data !== 'object' || !('text' in data) || typeof data.text !== 'string')
+            throw Error('Invalid title')
+          return new Title(data.text)
+        }
+      }
+      const io = new Serializer()
+      const release = io.register(Title, new TitleCodec())
+      io.migrate('sample.title',1,old=>({text:String(old)}))
+      const title = io.decode({type:'sample.title',version:1,data:'Title'},Title)
+      const write = new EncodeContext(io)
+      const ref: Reference = write.ref(title)
+      const read = new DecodeContext(io, write.records)
+      const copy: Title = read.resolve(ref, Title)
+      if (copy !== read.resolve(ref)) throw Error('Reference identity')
+      const row: SerializedRecord = io.encode(title)
+      const extra = new PreservedData({...row, plugin:true}, row)
+      if (extra.empty || !(new UnsupportedRecordError('missing','plugin') instanceof Error))
+        throw Error('Preservation')
+      if (title.text !== 'Title' || row.version !== 2) throw Error('Serialization')
+      release()
+    }
+    import { Assets, type Asset } from '${name}/assets'
+    {
+      const assets = new Assets<Uint8Array>()
+      assets.lazy('pixels', signal => {
+        if (signal.aborted) throw Error('Cancelled')
+        return new Uint8Array(4)
+      })
+      const data = await assets.load('pixels')
+      const asset: Asset<Uint8Array> | undefined = assets.get('pixels')
+      if (asset?.state !== 'ready' || asset.value !== data) throw Error('Asset loading')
+      // @ts-expect-error a store enforces the payload type
+      if (false) assets.register('bad', 'string')
+      assets.dispose()
+    }
+    import { ShaderPaint, ImagePaint, PatternPaint, imageFit, SolidPaint, LinearGradient } from '${name}/paint'
+    import { Shape } from '${name}/shapes'
+    import { Appearance, AppearanceItem, Stroke, Fill, Style } from '${name}/appearance'
+    import { Color } from '${name}/color'
+    import { History, Transaction } from '${name}/history'
+    {
+      class Texture extends AppearanceItem {
+        readonly kind = 'texture'
+        constructor() { super({id:'grain'}); Object.freeze(this) }
+      }
+      const stroke = new Stroke({id:'edge', paint:new Color('#123'), width:3, dash:[4,2]})
+      const original = new Appearance([new Fill({id:'body',paint:'#fff'}), stroke, new Texture()])
+      const shader = new ShaderPaint({shader:'ribbons',parameters:{tint:[1,0,1],scale:2}})
+      if (stroke.with({paint:shader}).paint !== shader || shader.withParameter('scale',2)!==shader) throw Error('Shader paint')
+      const photo = new ImagePaint({asset:'tree',fit:'contain'})
+      const tile = new PatternPaint({asset:'tile',width:10,height:20})
+      const box = {x:0,y:0,width:40,height:30}
+      const size = {width:5,height:10}
+      if (!photo.matrix(size,box).equals(imageFit(size,box,'contain')) ||
+          tile.matrix(size).a !== 2 || stroke.with({paint:tile}).paint !== tile) throw Error('Asset paint')
+      const owner = new Style(original,'shared')
+      const linked = new Shape({radius:5},owner)
+      const local = linked.detach()
+      const edits = new History()
+      new Transaction().run(edits, [owner], () => {
+        owner.appearance = original.replace(stroke.with({width:8})).move('edge',0)
+      })
+      if (linked.appearance !== owner.appearance || local.appearance !== original) throw Error('Sharing')
+      const first = linked.appearance.items[0]
+      if (!(first instanceof Stroke) || !(first.paint instanceof SolidPaint) || !(first.paint.color instanceof Color) || first.width !== 8) throw Error('Stroke')
+      if (!edits.undo() || owner.appearance !== original || !edits.redo()) throw Error('Appearance history')
+      // @ts-expect-error a patch cannot rename a stroke
+      if (false) stroke.with({id:'other'})
+      if (!(stroke.paint instanceof SolidPaint)) throw Error('Expected solid paint')
+      const ramp = new LinearGradient({start:{x:0,y:0},end:{x:1,y:0},stops:[
+        {id:'a',offset:0,color:stroke.paint.color},{id:'b',offset:1,color:'#fff'}
+      ]})
+      const moved: LinearGradient = ramp.updateStop('b',{offset:.8})
+      if (stroke.with({paint:moved}).paint !== moved) throw Error('Gradient')
+      // @ts-expect-error immutable color
+      if (false) first.paint.color.r = 255
+      // @ts-expect-error stop identity is stable
+      if (false) ramp.updateStop('b',{id:'other'})
+      // @ts-expect-error immutable pattern
+      if (false) stroke.dash.push(4)
+      // @ts-expect-error immutable ordering
+      if (false) original.items.reverse()
+    }
     import { Scene, SceneNode, HitTester } from '${name}/scene'
     {
       type Query = { x: number }
@@ -270,6 +375,46 @@ try {
   writeFileSync(join(dir, 'consumer.ts'), imports + `
     import { EditorSession, type Extension } from '${name}/session'
     import { Point } from '${name}/geometry'
+    import { Assets } from '${name}/assets'
+    {
+      const assets = new Assets<Blob>()
+      assets.lazy('image', async signal => (await fetch('/image.png',{signal})).blob())
+      assets.dispose()
+    }
+    import { WebGLDevice, WebGLSurface, WebGLRenderTarget } from '${name}/webgl'
+    import { WebGLPipeline, WebGLRenderContext } from '${name}/webgl-pipeline'
+    import { SceneNode } from '${name}/scene'
+    import type { RenderView } from '${name}/rendering'
+    function prepare(gl: WebGL2RenderingContext, view: RenderView) {
+      const device = new WebGLDevice(gl)
+      const target: WebGLRenderTarget = device.createTarget(128, 128)
+      const surface = new WebGLSurface(device)
+      target.bind()
+      surface.bind()
+      const pipeline = new WebGLPipeline({opacity:()=>0.5})
+      pipeline.register(SceneNode,{render:context=>{ context.matrix.toJSON() }})
+      pipeline.render(new WebGLRenderContext(device,view,surface.metrics),new SceneNode())
+      device.dispose()
+    }
+    import { CanvasPaint, type CanvasImageAsset } from '${name}/canvas-paint'
+    import { SolidPaint, paintTransform } from '${name}/paint'
+    {
+      const images = new Assets<CanvasImageAsset>()
+      const paints = new CanvasPaint({assets:images})
+      // @ts-expect-error a blob must be decoded before it can back a CanvasPattern
+      if (false) new CanvasPaint({assets:new Assets<Blob>()})
+      const release = paints.register(SolidPaint,{create:(_ctx,solid) => solid.color.toRgbaString()})
+      release()
+      const position = paintTransform({space:'local'}).transformPoint({x:1,y:2})
+      if (position.x !== 1 || !paints.supports(new SolidPaint('#fff'))) throw Error('Canvas paint')
+    }
+    import { RectGeometry, EllipseGeometry, LineGeometry, type ShapeGeometry } from '${name}/shapes'
+    import { Path, pathBounds } from '${name}/path'
+    const shapes: ShapeGeometry[] = [new RectGeometry(8,4), new EllipseGeometry(8,4), new LineGeometry(-8,4)]
+    for (const shape of shapes) {
+      const editable: Path = shape.toPath()
+      if (!(editable instanceof Path) || pathBounds(editable)?.width !== 8) throw Error('Shape conversion')
+    }
     import { ArcLengthTable, cubicTangent, type BezierHandles, autoHandles, moveHandle } from '${name}/bezier'
     import { Motion, CubicMotion, velocityAt, type VelocityOptions } from '${name}/motion'
     import { Property, ValueType } from '${name}/properties'

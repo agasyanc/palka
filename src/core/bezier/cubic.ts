@@ -70,18 +70,22 @@ export function cubicSecondDerivative(b: BezierSegment, t: number): Point {
 /**
  * Where the curve stops in x, then in y: the roots of the derivative strictly inside the curve.
  * A root of both axes comes twice, once for each.
+ * The default margin suppresses near-endpoint splits. Use zero for bounds.
  */
-export function cubicExtrema(b: BezierSegment): number[] {
+export function cubicExtrema(b: BezierSegment, endpointMargin = 1e-4): number[] {
   const roots: number[] = [];
   const add = (t: number) => {
-    if (1e-4 < t && t < 1 - 1e-4) roots.push(t);
+    if (endpointMargin < t && t < 1 - endpointMargin) roots.push(t);
   };
   const axes = [[b.p0.x, b.p1.x, b.p2.x, b.p3.x], [b.p0.y, b.p1.y, b.p2.y, b.p3.y]];
   for (const [v0, v1, v2, v3] of axes) {
-    // The derivative along this axis is k2 t^2 + k1 t + k0
-    const k2 = -3 * v0 + 9 * v1 - 9 * v2 + 3 * v3;
-    const k1 = 6 * v0 - 12 * v1 + 6 * v2;
-    const k0 = 3 * v1 - 3 * v0;
+    // Normalize the derivative so the tolerance is independent of drawing units.
+    const d0 = v1 - v0, d1 = v2 - v1, d2 = v3 - v2;
+    const scale = Math.max(Math.abs(d0), Math.abs(d1), Math.abs(d2));
+    if (scale === 0) continue;
+    const k2 = (d0 - 2 * d1 + d2) / scale;
+    const k1 = 2 * (d1 - d0) / scale;
+    const k0 = d0 / scale;
     if (Math.abs(k2) < 1e-12) {
       if (Math.abs(k1) >= 1e-12) add(-k0 / k1);
       continue;

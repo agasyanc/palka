@@ -1,4 +1,5 @@
 import { Point } from 'palka/geometry'
+import { Codec, Serializer } from 'palka/serialization'
 import { History } from 'palka/history'
 import { Scene, SceneNode } from 'palka/scene'
 
@@ -31,19 +32,44 @@ class Stroke extends SceneNode {
   }
 }
 
-export function openBoard(json) {
-  const { version, strokes, applied } = JSON.parse(json)
-  if (version !== 1 || !Array.isArray(strokes) || !Array.isArray(applied)) throw new Error('Unknown board')
-  const seen = new Set(applied)
-  const scene = new Scene(new SceneNode('root'))
-  const byId = new Map()
-  for (const row of strokes) {
-    if (typeof row.id !== 'string' || !row.id || row.id === 'root' || byId.has(row.id)) throw new Error('Invalid ID')
-    if (!Array.isArray(row.points) || row.points.length < 2) throw new Error('Invalid stroke')
-    const stroke = new Stroke(row)
-    byId.set(stroke.id, stroke)
-    scene.add(stroke)
+class Board {
+  constructor(byId, applied) {
+    this.seen = new Set(applied)
+    this.byId = byId
+    this.scene = new Scene(new SceneNode('root'))
+    for (const stroke of byId.values()) this.scene.add(stroke)
   }
+}
+
+class BoardCodec extends Codec {
+  type = 'board'
+  version = 1
+
+  encode(board) {
+    const strokes = board.scene.root.children.map(stroke => stroke.record())
+    return { strokes, applied: [...board.seen].sort() }
+  }
+
+  decode({ strokes, applied }) {
+    if (!Array.isArray(strokes) || !Array.isArray(applied)) throw new Error('Unknown board')
+    const byId = new Map()
+    for (const row of strokes) {
+      if (typeof row?.id !== 'string' || !row.id || row.id === 'root' || byId.has(row.id)) throw new Error('Invalid ID')
+      if (!Array.isArray(row.points) || row.points.length < 2) throw new Error('Invalid stroke')
+      byId.set(row.id, new Stroke(row))
+    }
+    return new Board(byId, applied)
+  }
+}
+
+const serializer = new Serializer()
+serializer.register(Board, new BoardCodec())
+
+// Board v1 has an implicit type and keeps its payload beside the version.
+export function openBoard(json) {
+  const { version, ...data } = JSON.parse(json)
+  const board = serializer.decode({ type: 'board', version, data }, Board)
+  const { scene, seen, byId } = board
   const history = new History()
   const outbox = []
 
@@ -74,8 +100,8 @@ export function openBoard(json) {
       })
     },
     save() {
-      const strokes = scene.root.children.map(stroke => stroke.record())
-      return JSON.stringify({ version: 1, strokes, applied: [...seen].sort() })
+      const { version, data } = serializer.encode(board)
+      return JSON.stringify({ version, ...data })
     }
   }
 }

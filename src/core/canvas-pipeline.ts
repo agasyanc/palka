@@ -2,6 +2,9 @@ import { RenderPipeline, type RenderOptions } from 'palka/rendering'
 import type { MatrixData } from 'palka/geometry'
 import type { BatchRenderer, Renderer, SceneNode } from './scene.js'
 
+import { acceptsTransform, type LocalBatch } from './local-batch.js'
+export type { LocalBatch } from './local-batch.js'
+
 interface CanvasBranch<N> {
   readonly children: readonly N[]
   readonly visible?: boolean
@@ -10,11 +13,6 @@ interface CanvasBranch<N> {
 
 interface CanvasContext {
   readonly ctx: Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'transform' | 'globalAlpha'>
-}
-
-/** Opt in only when renderBatch applies each leaf's local matrix itself. */
-export interface LocalBatch {
-  readonly batchTransforms: 'local'
 }
 
 /** Share parent styles while isolating each draw in its own local coordinates. */
@@ -50,9 +48,7 @@ export class CanvasPipeline<C extends CanvasContext = { ctx: CanvasRenderingCont
 
   protected override canBatch(context: C, node: N, handler: BatchRenderer<C, N> & Partial<LocalBatch>): boolean {
     if (this.opacity || !super.canBatch(context, node, handler)) return false
-    if (handler.batchTransforms === 'local') return true
-    const m = node.localMatrix
-    return m.a === 1 && m.b === 0 && m.c === 0 && m.d === 1 && m.tx === 0 && m.ty === 0
+    return acceptsTransform(handler, node.localMatrix)
   }
 
   protected override renderBatch(context: C, handler: BatchRenderer<C, N>, nodes: readonly N[]): void {

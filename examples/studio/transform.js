@@ -1,20 +1,60 @@
-import { Point, SnapResolver, scaleFromDrag, snapDirection } from 'palka/geometry'
+import { snapAngle } from 'palka/snapping'
+import { Matrix, Point, SnapResolver, scaleFromDrag, snapDirection } from 'palka/geometry'
 import { TransformGizmo, nearestHandle } from 'palka/gizmo'
 import { Transaction } from 'palka/history'
 import { TranslateInteraction } from 'palka/transform'
 
 const magnets = box => [box.a,box.center,box.c]
 const handles = frame => [...frame.corners,...frame.sides]
+const gizmo = (box,zoom) => new TransformGizmo(box,{rotate:['ne'],rotateOffset:16/zoom,body:false})
+
+// Resolve an affine basis into a rotation and an upper triangular matrix.
+// The signed second scale retains reflections. Dropping shear would move vertices.
+export function transformed(m) {
+  const x = Math.hypot(m.a,m.b)
+  if (!x) return {
+    position:new Point(m.tx,m.ty),rotation:Math.atan2(-m.c,m.d),
+    scale:new Point(0,Math.hypot(m.c,m.d)),shear:0
+  }
+  return {
+    position:new Point(m.tx,m.ty),rotation:Math.atan2(m.b,m.a),
+    scale:new Point(x,m.determinant/x),shear:(m.a*m.c+m.b*m.d)/x
+  }
+}
+
+export function rotated(start,center,angle) {
+  if (!angle) return start
+  return {...start,position:start.position.rotate(angle,center),rotation:start.rotation+angle}
+}
+
+function rotation({nodes,box,input,zoom,history}) {
+  const edit = new Transaction()
+  const center = box.center
+  const from = input.pointer.subtract(center)
+  return new TranslateInteraction({
+    start:input.pointer,screenDistance:d=>d.length()*zoom,
+    begin:()=>edit.begin(nodes),
+    apply(delta,e) {
+      const to = from.add(delta)
+      if (to.is_zero) return
+      const angle = Math.atan2(from.cross(to),from.dot(to))
+      const turn = e.shift ? snapAngle(angle,Math.PI/12) : angle
+      for (const node of nodes) node.applySnapshot(rotated(edit.initialSnapshot(node),center,turn))
+    },
+    commit:()=>edit.commit(history),
+    cancel:()=>edit.cancel()
+  })
+}
 
 export function frameGrip(box, pointer, zoom) {
   if (!box) return null
-  const frame = new TransformGizmo(box,{rotate:false,body:false})
-  return nearestHandle(handles(frame),pointer,6/zoom)
+  const frame = gizmo(box,zoom)
+  return nearestHandle([...handles(frame),...frame.rotations],pointer,6/zoom)
 }
 
 export function paintFrame(ctx,box,zoom,guides,rect,hover) {
   if (!box) return
-  const frame = new TransformGizmo(box,{rotate:false,body:false})
+  const frame = gizmo(box,zoom)
   ctx.save()
   ctx.lineWidth = 1.4/zoom
   ctx.strokeStyle = '#164ed7'
@@ -25,6 +65,16 @@ export function paintFrame(ctx,box,zoom,guides,rect,hover) {
     ctx.fillRect(x-r,y-r,2*r,2*r)
     ctx.strokeRect(x-r,y-r,2*r,2*r)
   }
+  const {corner,position} = frame.rotations[0]
+  ctx.beginPath()
+  ctx.moveTo(corner.x,corner.y)
+  ctx.lineTo(position.x,position.y)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(position.x,position.y,5/zoom,0,Math.PI*2)
+  ctx.fillStyle = hover === 'rotate' ? '#164ed7' : 'white'
+  ctx.fill()
+  ctx.stroke()
   ctx.strokeStyle = '#cf206b'
   ctx.lineWidth = 1/zoom
   ctx.beginPath()
@@ -44,6 +94,8 @@ export function paintFrame(ctx,box,zoom,guides,rect,hover) {
 
 // Targets and original bounds are captured once, even when the pointer changes modifiers.
 export function transform({nodes,others,box,grip,input,zoom,history,guides,copy}) {
+  if (grip?.type === 'rotate') return rotation({nodes,box,input,zoom,history})
+  const original = grip && new Map(nodes.map(node=>[node,node.localMatrix]))
   const resolver = new SnapResolver()
   for (const node of others) for (const p of magnets(node.world_bbox)) resolver.addPoint(p)
   const sources = grip ? [grip.position] : magnets(box)
@@ -69,10 +121,10 @@ export function transform({nodes,others,box,grip,input,zoom,history,guides,copy}
       return result.delta
     },
     apply(delta,{shift,alt}) {
-      let scale
+      let stretch
       if (grip) {
         const pivot = grip.pivot
-        scale = scaleFromDrag({bounds:box,pivot,delta,centered:alt,uniform:shift && grip.type === 'corner'})
+        const scale = scaleFromDrag({bounds:box,pivot,delta,centered:alt,uniform:shift && grip.type === 'corner'})
         const f = scale.factor
         if (shift && grip.type === 'side') {
           if (!pivot.x) f.x = Math.abs(f.y)
@@ -80,15 +132,14 @@ export function transform({nodes,others,box,grip,input,zoom,history,guides,copy}
         }
         // Keep the inverse available for subsequent hit tests and vertex edits.
         for (const k of ['x','y']) if (Math.abs(f[k]) < 0.001) f[k] = f[k]<0 ? -0.001 : 0.001
+        const {origin} = scale
+        if (f.x!==1 || f.y!==1)
+          stretch = Matrix.translation(origin.x,origin.y).scale(f.x,f.y).translate(-origin.x,-origin.y)
       }
       for (const node of targets) {
         const start = edit.initialSnapshot(node)
-        if (!scale) node.applySnapshot({...start,position:start.position.add(delta)})
-        else {
-          const {factor,origin} = scale
-          const position = origin.add(start.position.subtract(origin).multiply(factor))
-          node.applySnapshot({...start,position,scale:start.scale.multiply(factor)})
-        }
+        if (!grip) node.applySnapshot({...start,position:start.position.add(delta)})
+        else node.applySnapshot(stretch ? transformed(stretch.multiply(original.get(node))) : start)
       }
     },
     commit() {

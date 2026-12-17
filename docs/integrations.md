@@ -39,11 +39,15 @@ from the table run on their own. Bundlers resolve these imports automatically.
 
 | Module | Also map |
 | --- | --- |
+| `paint` | `color`, `geometry` |
+| `canvas-paint` | `color`, `geometry`, `paint`, `registry` |
+| `appearance` | `color`, `events`, `geometry`, `paint` |
 | `animation-handles` | `animation`, `motion`, `bezier`, `geometry` |
 | `motion` | `bezier`, `geometry` |
 | `keyframes` | `animation`, `properties`, `events` |
-| `actions`, `input`, `history`, `notifications` | `events` |
+| `actions`, `assets`, `input`, `history`, `notifications` | `events` |
 | `path` | `bezier`, `geometry` |
+| `shapes` | `appearance`, `bezier`, `color`, `events`, `geometry`, `paint`, `path` |
 | `selection`, `tools` | `events`, `geometry` |
 | `dom` | `input`, `events` |
 | `dom-clipboard` | `clipboard`, `dom`, `input`, `events` |
@@ -53,7 +57,7 @@ from the table run on their own. Bundlers resolve these imports automatically.
 | `viewport` | `camera`, `events`, `geometry` |
 | `scene` | `registry`, `events`, `geometry` |
 | `rendering` | `registry` |
-| `canvas-pipeline` | `rendering`, `registry` |
+| `canvas-pipeline`, `webgl-pipeline` | `rendering`, `registry` |
 | `ui` | `color`, `number` |
 
 For default control styles, serve `dist/ui.css` as a stylesheet. You can also

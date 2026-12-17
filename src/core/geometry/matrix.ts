@@ -44,7 +44,7 @@ export default class Matrix {
     return new Matrix(cos, sin, -sin, cos, 0, 0);
   }
 
-  multiply(m: Matrix): Matrix {
+  multiply(m: MatrixData): Matrix {
     return new Matrix(
       this.a * m.a + this.c * m.b,
       this.b * m.a + this.d * m.b,
@@ -75,7 +75,7 @@ export default class Matrix {
     return this.multiply(Matrix.translation(x, y));
   }
 
-  transformPoint(p: Point): Point {
+  transformPoint(p: Pick<Point, 'x' | 'y'>): Point {
     return new Point(
       p.x * this.a + p.y * this.c + this.tx,
       p.x * this.b + p.y * this.d + this.ty

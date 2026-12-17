@@ -1,17 +1,16 @@
 import { ShapeTool } from 'palka/tools'
 import { Rectangle } from 'palka/geometry'
+import { EllipseGeometry, RectGeometry } from 'palka/shapes'
 
-// Keep the four anchors and their relative tangents after conversion.
+// This example keeps plain records, with the top anchor first for the slider.
 function contour(r, ellipse) {
-  if (!ellipse) return [r.a, r.b, r.c, r.d].map(({ x, y }) => ({ x, y, dx: 0, dy: 0 }))
-  const { x, y } = r.center
-  const a = r.width / 2, b = r.height / 2, k = 0.55228475
-  return [
-    { x, y: y - b, dx: k * a, dy: 0 },
-    { x: x + a, y, dx: 0, dy: k * b },
-    { x, y: y + b, dx: -k * a, dy: 0 },
-    { x: x - a, y, dx: 0, dy: -k * b }
-  ]
+  const Geometry = ellipse ? EllipseGeometry : RectGeometry
+  const path = new Geometry(r.width, r.height).toPath()
+  return Array.from({length:path.size}, (_, i) => {
+    const v = path.vertex(ellipse ? (i + path.size - 1) % path.size : i)
+    return { x:r.x + v.position.x, y:r.y + v.position.y,
+      dx:v.outgoing?.x ?? 0, dy:v.outgoing?.y ?? 0 }
+  })
 }
 
 function draw({ bounds, nodes, ellipse }) {

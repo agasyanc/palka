@@ -1,3 +1,7 @@
+import { mountPipelines } from './pipelines.js'
+import { mountAssets } from './assets.js'
+import { mountShader } from './shader.js'
+import { mountPaint } from './paint.js'
 import { mountStudio } from './studio/editor.js'
 import { mountMotion } from './motion.js'
 import { mountEditor } from './layers/editor.js'
@@ -11,7 +15,7 @@ import { mountPopover } from './popover.js'
 const examples = {
   studio: {
     mount: mountStudio, source: 'studio/editor.js', guide: 'studio.md',
-    intro: 'Drag the camera parts, resize a selection or Alt-drag a copy. Draw with Pen, then press N to edit the curve.'
+    intro: 'Shift-click camera parts and choose Group. Drag the round grip to rotate, or Alt-drag a copy. Draw with Pen and press N to edit the curve.'
   },
   motion: {
     mount: mountMotion, source: 'motion.js', guide: 'animation.md#auto-orientation-and-speed-graph',
@@ -32,6 +36,22 @@ const examples = {
   paths: {
     mount: mountPaths, source: 'paths.js', guide: 'path.md#interactive-editor',
     intro: 'Choose New path to draw with the pen. Drag squares and orange handles to reshape a contour, or click a segment to split it.'
+  },
+  assets: {
+    mount: mountAssets, source: 'assets.js', guide: 'assets.md',
+    intro: 'One resource store, three sources. Load a PNG, change pixels in place and sample an animated texture.'
+  },
+  pipelines: {
+    mount: mountPipelines, source: 'pipelines.js', guide: 'webgl-pipeline.md',
+    intro: 'One scene, two renderers. Rotate translucent panes, reverse the stacking order or zoom out. Toggle culling to compare draw counts.'
+  },
+  shader: {
+    mount: mountShader, source: 'shader.js', guide: 'shader.md',
+    intro: 'Press Play or scrub through eight seconds. Switch between direct WebGL shading and one animated texture shared by all shapes.'
+  },
+  paint: {
+    mount: mountPaint, source: 'paint.js', guide: 'paint.md#interactive-editor',
+    intro: 'Edit a gradient or choose Image and Pattern to move, rotate and scale the paint inside its frame.'
   },
   shapes: {
     mount: mountShapes, source: 'shapes.js', guide: 'editing.md#shape-tool',

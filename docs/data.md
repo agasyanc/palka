@@ -34,7 +34,8 @@ membership events can preserve individual payloads.
 
 `palka/geometry` exports Point, Line, Rectangle, Circle and Matrix. Circle accepts
 independent horizontal and vertical radii. Applications choose how to render
-these values or convert them into editable paths.
+these values or convert them into editable paths. For ready-made local shapes,
+see [parametric geometry](path.md#parametric-shapes) in `palka/shapes`.
 
 ```js
 import { Point, Rectangle } from 'palka/geometry'
@@ -261,6 +262,8 @@ A `PathSource` appends local coordinates to a `PathSink`. A complete contour
 starts with `moveTo`. A segment can continue from the current point.
 Use `closePath` for each closed subpath, including holes. The caller decides
 when to start a fresh drawing, transform, fill or stroke it.
+A sink may optionally support the Canvas `ellipse` command. Producers should
+emit cubic curves when it is absent.
 
 ```ts
 import type { PathSink, PathSource } from 'palka/geometry'

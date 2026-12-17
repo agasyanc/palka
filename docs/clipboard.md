@@ -128,6 +128,12 @@ After an asynchronous read, verify the destination is still valid, then apply
 one undoable command. For Cut, confirm a successful transfer before deleting
 the original selection.
 
+## Studio example
+
+[Copy selected objects between Studio boards](serialization.md#studio-clipboard)
+shows how the focused canvas accepts native clipboard events and imports
+a partial document, including nested groups, shared styles and image resources.
+
 ## Browser clipboard
 
 `palka/dom-clipboard` is an optional browser adapter. A scoped build exposes

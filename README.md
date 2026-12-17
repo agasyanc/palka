@@ -37,9 +37,11 @@ unchanged in an npm app, install with an alias instead:
 npm install palka@npm:@agasyanc/palka
 ```
 
-For offline use, download `palka-1.4.0.tgz` from [GitHub releases](https://github.com/agasyanc/palka/releases).
+For offline use, download `palka-1.5.0.tgz` from [GitHub releases](https://github.com/agasyanc/palka/releases).
 The archive uses the short name too.
-Both distributions include 41 ES modules and an optional stylesheet.
+Both distributions include 49 ES modules and an optional stylesheet.
+
+Upgrading from 1.4? See the [1.5 release notes](CHANGELOG.md#150) for the new optional modules.
 
 Upgrading a hand-written import map from 1.3? Check the [new dependencies](CHANGELOG.md#140).
 
@@ -66,11 +68,15 @@ outline lives on a separate transparent canvas. Try zooming while the note is op
 
 | Goal | Start here | What to check |
 | --- | --- | --- |
-| [Draw in Studio](https://agasyanc.github.io/palka/#studio) | [Model](examples/studio/model.js) · [Editor](examples/studio/editor.js) · [Guide](docs/studio.md) | Edit Bézier handles, resize and snap a selection, copy objects and add a custom tool. |
+| [Draw in Studio](https://agasyanc.github.io/palka/#studio) | [Model](examples/studio/model.js) · [Editor](examples/studio/editor.js) · [Guide](docs/studio.md) | Group objects, edit Bézier handles, copy between boards and [save or reopen a drawing](docs/studio.md#save-and-open-a-drawing). |
 | [Try motion](https://agasyanc.github.io/palka/#motion) | [Source](examples/motion.js) · [Guide](docs/animation.md#auto-orientation-and-speed-graph) | Scrub the speed graph, then compare travel and path headings on a return leg. |
 | [Try a popover](https://agasyanc.github.io/palka/#popover) | [Source](examples/popover.js) · [Guide](docs/ui.md#popover) | Open near an edge, then dismiss with Escape. |
 | [Try command menus](https://agasyanc.github.io/palka/#menus) | [Source](examples/menus.js) · [Guide](docs/ui.md#command-menus) | Navigate a submenu with the arrow keys. |
 | [Try paths](https://agasyanc.github.io/palka/#paths) | [Source](examples/paths.js) · [Guide](docs/path.md#interactive-editor) | Draw contours, Shift-click to group vertices, edit handles, split segments and undo gestures. |
+| [Try assets](https://agasyanc.github.io/palka/#assets) | [Source](examples/assets.js) · [Guide](docs/assets.md) | Load and unload a PNG, draw on a bitmap and replay an animated texture. |
+| [Try pipelines](https://agasyanc.github.io/palka/#pipelines) | [Source](examples/pipelines.js) · [Guide](docs/webgl-pipeline.md) | Compare Canvas and WebGL on one scene with shared controls. |
+| [Try shader](https://agasyanc.github.io/palka/#shader) | [Source](examples/shader.js) · [Guide](docs/shader.md) | Compare direct WebGL shading with a shared animated texture. |
+| [Try paint](https://agasyanc.github.io/palka/#paint) | [Source](examples/paint.js) · [Guide](docs/paint.md#interactive-editor) | Fit an image, transform a repeating tile or animate a gradient stop. |
 | [Try shapes](https://agasyanc.github.io/palka/#shapes) | [Source](examples/shapes.js) · [Guide](docs/editing.md#shape-tool) | Draw a rectangle or ellipse and compare width editing with moving an anchor. |
 | [Try history](https://agasyanc.github.io/palka/#history) | [Slider](examples/history.js) · [Node script](examples/history.mjs) | One drag creates a single undo step. |
 | [Try layers](https://agasyanc.github.io/palka/#layers) | [Walkthrough](docs/first-editor.md) · [Source](examples/layers/) | Picking, drag, Escape, high DPI, an SVG connector and HTML input share one camera. |
@@ -116,10 +122,18 @@ Each name below is a public subpath under `palka/`.
 
 | You need | Read | Modules |
 | --- | --- | --- |
+| Assets | [Lazy loading, versions, cancellation and ownership](docs/assets.md) | `assets` |
+| Paint | [Solid colors, gradients, images and repeating tiles](docs/paint.md) · [ShaderPaint](docs/shader.md) | `paint` |
+| WebGL traversal | [Transforms, opacity, ordering and culling](docs/webgl-pipeline.md) | `webgl-pipeline` |
+| WebGL 2 | [Device, DPI-aware surfaces and render targets](docs/webgl.md) | `webgl` |
+| Canvas paint | [Coordinate transforms and pluggable Canvas sources](docs/paint.md#canvas-paint-registry) | `canvas-paint` |
+| Appearance | [Ordered fills, strokes, shared Style and Undo](docs/appearance.md) | `appearance` |
+| Shapes | [Shape and linked styles](docs/appearance.md#shapes-and-shared-styles) · [Rectangle, ellipse, directed line and conversion to paths](docs/path.md#parametric-shapes) | `shapes` |
 | Editable contours | [Path, PenTool and atomic edits](docs/path.md) | `path` |
 | Measurements, paths and snapping | [Data and geometry](docs/data.md) · [Bézier handles](docs/data.md#editing-handles) | `geometry`, `bezier`, `color`, `snapping`, `events` |
 | Picking, traversal, caching and drawing | [Scene and rendering](docs/scene.md) | `scene`, `registry`, `rendering`, `canvas`, `canvas-pipeline` |
 | Selection, gestures and undo | [Editing](docs/editing.md) | `selection`, `targets`, `hit`, `gizmo`, `tools`, `interaction`, `transform`, `preview`, `history` |
+| Versioned serialization | [Codecs, migrations, shared references and unknown data](docs/serialization.md) | `serialization` |
 | Copying selections, choosing formats and lazy encoding | [Clipboard](docs/clipboard.md) | `clipboard` |
 | System clipboard, editor focus and native fields | [Browser clipboard](docs/clipboard.md#browser-clipboard) | `dom-clipboard`, `clipboard`, `dom`, `input`, `events` |
 | IME, mobile text edits and caret positioning | [Text input](docs/text-input.md) | `text-input` |

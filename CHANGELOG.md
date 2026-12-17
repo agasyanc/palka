@@ -1,5 +1,56 @@
 # Changelog
 
+## 1.5.0
+
+### Upgrading from 1.4
+
+The eight new entry points are optional. Use `serialization` for documents,
+`shapes`, `appearance`, `paint` and `assets` for artwork, and `canvas-paint`,
+`webgl` and `webgl-pipeline` for rendering. Existing import maps can add
+just the [dependencies](docs/integrations.md#browser-dependencies) they use.
+The full gallery uses the [example import map](index.html). All 49 modules
+ship with TypeScript declarations.
+
+### Documents and Studio
+
+- [Save and open Studio drawings](docs/studio.md#save-and-open-a-drawing) as local JSON files. An unsuccessful open keeps the current drawing and its undo history.
+
+- [Copy and paste Studio selections between boards](docs/serialization.md#studio-clipboard) with independent node IDs, shared styles, referenced assets and one-step Undo.
+
+- Add [PreservedData and UnsupportedRecordError](docs/serialization.md#preserving-unknown-data). Studio retains unknown fields and unavailable plugin records. Future document versions open read-only for copying.
+
+- Serialize [Studio images, patterns and shared assets](docs/serialization.md#studio-images-and-patterns). Reopen embedded PNGs offline and retain external or missing sources across saves.
+
+- Preserve [Studio gradients](docs/serialization.md#studio-gradients) in fills and strokes, including stop IDs, author order, affine transforms and shared styles.
+
+- Add [Codec and Serializer](docs/serialization.md) for registered types and stepwise migrations. The [Studio adapter](docs/serialization.md#nested-studio-groups) restores nested groups, local transforms, drawing order, [editable Bézier paths](docs/serialization.md#editable-studio-paths) and shared styles across reordered records. Board keeps its version 1 JSON and operation protocol.
+
+- Add [nested groups and rotation](docs/studio.md#groups-and-rotation) in Studio. Ungroup preserves world transforms including reflection and shear. Each operation supports Undo and Redo.
+
+### Rendering and artwork
+
+- Add [WebGLPipeline and WebGLRenderContext](docs/webgl-pipeline.md) and a side-by-side Canvas and WebGL example with a shared scene and camera.
+
+- Add [WebGLDevice, WebGLSurface and WebGLRenderTarget](docs/webgl.md). Shader now follows display density, resizes with the page and rebuilds GPU resources after context loss.
+
+- Add [ShaderPaint](docs/shader.md), a WebGL 2 example and a benchmark comparing direct shading with shared animated tiles.
+
+- Add [ImagePaint, PatternPaint and imageFit](docs/paint.md#images-and-patterns). CanvasPaint can resolve bitmap assets in both Studio and the interactive Paint example.
+
+- Add [Assets](docs/assets.md) and a gallery example for deferred images, editable pixels and procedural frames. A store shares pending loads, rejects cancelled requests and releases owned data.
+
+- Add the interactive [Paint editor](docs/paint.md#interactive-editor) with three gradient types, stop editing, reversible gestures and animation preview.
+
+- Add [paintTransform and the CanvasPaint registry](docs/paint.md#canvas-paint-registry). Studio shares native gradients across repeated draws and accepts custom paint adapters.
+
+- Add [solid and gradient paints](docs/paint.md) in `palka/paint`. Fill and Stroke accept colors as before and expose a Paint. Read a solid color through `paint.color` after narrowing to `SolidPaint`.
+
+- Pair geometry with local or linked paint using `Shape` and `Style`. [Studio](docs/studio.md#linked-styles) now supports layered fills and strokes, shared edits, detaching and undoing links. Studio color strings use Palka hex or RGB syntax.
+
+- Add [immutable fills, strokes and ordered appearance stacks](docs/appearance.md) in `palka/appearance`.
+- Add [parametric geometry](docs/path.md#parametric-shapes) in `palka/shapes` and [cached path bounds](docs/path.md#local-bounds) in `palka/path`.
+- [Convert shapes to editable paths](docs/studio.md#convert-a-shape-to-a-path) in Studio with a single undo step. Custom Studio tools now pass geometry to `new Figure(geometry, color, x, y)`.
+
 ## 1.4.0
 
 ### Upgrading from 1.3

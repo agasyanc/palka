@@ -4,8 +4,44 @@
 
 The camera illustration consists of 23 independent objects. Try moving the
 white reflections together, recoloring the body, or drawing beyond the screen.
-Use **Fit** to return to the whole drawing. Changes live in memory. Reset,
-navigation to another example and reload discard the drawing.
+Use **Fit** to return to the whole drawing. Choose **Save** before resetting,
+leaving Studio or reloading. The gallery keeps no automatic backup.
+
+## Save and open a drawing
+
+1. Select a camera part, apply **Image** and choose **Convert to path**.
+   Return to Move, Shift-click another part, group the selection and rotate it.
+2. Finish the current gesture or pen path. Choose **Save** or press Ctrl/⌘ + S
+   with the board focused. Check the browser download named `studio.palka.json`.
+   Every save requests a new download. The browser controls its final name and location.
+3. Open Studio in a fresh tab. Choose **Open** or press Ctrl/⌘ + O and select
+   the downloaded JSON. Confirm replacement if the current board has edits.
+   A cancelled or failed open keeps the current board and its history.
+4. The new view fits the drawing. It starts with an empty selection and history.
+   Move a group, undo the move and save again. The camera, active tool, selection,
+   undo stack and unfinished gestures stay outside the file.
+
+The [file controls](../examples/studio/files.js) decode embedded images locally.
+External URLs stay offline and are retained when saving. Studio reports unavailable
+resources and unsupported entries. Unsupported top-level branches remain in the
+file outside the editable scene. Opening a newer document format leaves the current
+drawing intact. Keep the original file for a compatible editor.
+
+The [serialization example](serialization.md#studio-round-trip) reopens the camera drawing
+from JSON with the two highlights linked. The same adapter powers Save and Open
+and supports [nested groups](serialization.md#nested-studio-groups) of rectangles,
+ellipses, lines and [editable paths](serialization.md#editable-studio-paths)
+with solid colors, [gradients](serialization.md#studio-gradients),
+[images and patterns](serialization.md#studio-images-and-patterns).
+The document adapter keeps embedded images and external links available for
+saving even when the runtime cannot display them.
+It preserves stop IDs, paint matrices, vertex IDs, Bézier handles, closure, local transforms,
+paint order and shared styles across groups.
+
+When a plugin is unavailable, the [document adapter](serialization.md#opening-studio-without-a-plugin)
+reports the affected roots and carries their data through saves. Inspect
+`issues` and `readOnly` before mounting the editable scene. Pass the returned
+`preserved` state along with the latest roots on every save.
 
 ## Run locally
 
@@ -19,11 +55,15 @@ Focus the board before using shortcuts.
 
 | Action | Pointer | Keyboard |
 | --- | --- | --- |
+| Document | Open a local JSON file or Save a copy. | Ctrl/⌘ + O and Ctrl/⌘ + S |
 | Select | Move tool, click or drag a box. Shift toggles an object or extends a box selection. | V, then [ or ] to step through the stack. Shift adds. Ctrl/⌘ + A selects all. |
 | Move | Drag a selected figure to move the selection. Shift constrains to 45° increments. | Arrows move by one unit, Shift by ten. |
+| Group | In Move, select at least two objects and choose **Group**. **Ungroup** opens one level. | Ctrl/⌘ + G and Ctrl/⌘ + Shift + G |
+| Rotate | Drag the round grip beyond the top right corner. Shift snaps the turn to 15° steps. | Tab to **Rotate 90°** and press Enter. |
 | Resize | Drag any of the eight grips on the Move frame. Shift keeps proportions. Alt fixes the center. | Hold Ctrl/⌘ to bypass snapping. |
-| Copy | Alt-drag a body, or use Duplicate. | Ctrl/⌘ + C, V and D copy, paste and duplicate within this board. |
-| Nodes | Double-click a Pen path in Move or select it with Nodes. Drag squares or round controls. | N enters Nodes. [ and ] cycle controls. Arrow keys nudge. |
+| Copy | Alt-drag a body, or use Duplicate. | Ctrl/⌘ + C and V work between Studio boards. Ctrl/⌘ + D duplicates locally. |
+| Convert | Select one or more shapes and choose **Convert to path**. | Tab to the button and press Enter. |
+| Nodes | Double-click an editable path in Move or select it with Nodes. Drag squares or round controls. | N enters Nodes. [ and ] cycle controls. Arrow keys nudge. |
 | Draw | Drag out a rectangle, ellipse or line. Shift constrains proportions or angle. Alt draws from the center. | R, E or L then Enter creates a default shape in the center. |
 | Pen | Click for corners, drag for tangents. Shift constrains, Alt separates handles. Click the gold start point to close. | P, arrows to position the cursor, A to place each point. Enter finishes an open path. Backspace removes the last point. |
 | Color | Choose a swatch. In Move it also recolors the selection. | Tab to a swatch and press Enter. |
@@ -59,19 +99,91 @@ the selection and returns to Move.
 5. Press V to return to whole objects. Copy and paste a contour and edit
    its vertices independently. Copies preserve stack order, shape and scale.
    Duplicate and successive pastes offset by 16 world units per axis.
-   The clipboard belongs to this editor instance and clears on reset.
+   Open Studio in a second tab, focus its canvas and paste. The system
+   clipboard carries the selected roots and their dependencies between boards.
+   Use Command on macOS. The extra Control shortcuts on macOS stay local.
+   Undo once to remove the paste and restore the previous selection.
+   See [selection serialization](serialization.md#studio-clipboard).
 
-Nodes operates on Pen paths. Rectangles, ellipses and lines keep their
-parameters. In Nodes, Delete still removes whole objects.
+## Linked styles
+
+1. In Move select the two white reflections in the camera lens one at a time.
+   Both already use the same style. The status shows **Linked**.
+2. With one reflection selected, turn on **Edit shared** and choose a swatch.
+   Both reflections change. Undo and Redo affect them together.
+3. Choose **Layered** to paint a base fill, translucent wash, wide ink outline
+   and narrow colored stroke in that order. Open paths get the two strokes.
+   Swatches recolor the base and narrow stroke. The wash and outline stay fixed.
+4. Turn off **Edit shared** and choose a different swatch. Only the selected
+   figure changes. Undo restores its link. **Detach** keeps the current
+   appearance and removes the link explicitly.
+5. Select two closed figures or two open ones with Shift. **Link style**
+   applies the first selected figure's style to the group. If it has a local
+   appearance, Studio creates one shared resource. Mixing open and closed
+   figures disables linking to avoid losing the paint on a line.
+
+Changing tools or selecting a different style resets shared editing. Duplicates
+and local pastes retain links, while editable vertices are independent.
+A paste into another document creates a separate style shared by the pasted users.
+The preset uses the item IDs `body`, `wash`, `outline` and `edge`. Custom tools
+can pass an [Appearance or Style](appearance.md#shapes-and-shared-styles) to
+`new Figure(geometry, source, x, y)` or use a hex or RGB string. The canvas
+uses visible fills and strokes for both painting and picking, including dash
+patterns. The visual bounds use half the widest visible stroke as padding,
+which is exact for the preset's round joins and approximate for sharp miters.
+
+In Move, select a figure and click **Image** or **Pattern**. Both presets
+replace the body and edge paint while preserving a layered wash and outline.
+With **Edit shared** active, all consumers use the same resource ID. The
+landscape fits each geometry separately. The mosaic repeats every 80 local
+units. A local change detaches the appearance. Undo restores the link.
+Selection, hover and snapping use geometry, including transparent areas of
+a bitmap. For controls that transform the paint independently of the object,
+try the [Paint editor](paint.md#interactive-editor).
+
+Studio extensions can pass a [gradient](paint.md) to either a fill or a stroke.
+The example renders all three built-in gradients on Canvas. Swatches replace
+the paint on the preset's body and edge with a solid. There is no gradient
+editing UI. Picking uses the painted geometry and ignores wholly transparent
+gradients. It does not sample the alpha at the pointer.
+
+## Convert a shape to a path
+
+Draw an ellipse and choose **Convert to path**. Studio enters Nodes for a
+single figure. Drag one of the four mirrored handles or press ] to select
+a control and use the arrow keys. Undo the edit, then undo the conversion
+to restore the exact ellipse. Redo restores the same vertices and handles.
+The editable ellipse is a [cubic approximation](path.md#parametric-shapes).
+
+A mixed selection converts all parametric shapes in one undo step. Existing
+paths stay untouched. The objects retain their IDs, order, transforms and
+appearance. Lines stay open. Filled shapes keep their fill without gaining
+a stroke. In Nodes, Delete still removes whole objects.
+
+## Groups and rotation
+
+1. In Move, Shift-click two camera parts and choose **Group**. Click empty space and select either part again. The outer group stays together when you move, scale, rotate, duplicate or delete it.
+2. Shift-click a third part and group again. **Ungroup** releases only the immediate children of each selected group. Repeat to reach individual paths for Nodes editing. The status counts top-level objects.
+3. Drag the round grip to turn the selection around the center of its initial world bounds. Hold Shift to snap the change in angle. Escape restores the original transforms and selection. Releasing after a change creates one Undo step. **Rotate 90°** turns clockwise.
+4. Rotate a group, stretch one side, then ungroup. The artwork keeps its world-space shape. Undo restores the original hierarchy and selection. Redo releases the same children again.
+
+Click picking tests painted descendants from front to back and returns their outer group. Empty space between members lets the click reach objects behind them. Marquee selection intersects the group's world bounds. A group of nonadjacent objects takes the frontmost selected slot and keeps its members in paint order. Intervening unselected objects can end up behind the group. Undo restores the exact former slots.
+
+Appearance controls apply to the selected groups' leaf figures. Copies have new node IDs and independent editable paths, and retain shared style links. Groups survive deselection and tool changes within the current board. Reloading still resets the example.
+
+### Transform representation
+
+Studio stores position, rotation, signed scale and one shear component. Its local linear transform is a rotation times an upper triangular matrix with rows `[scale.x, shear]` and `[0, scale.y]`. On ungroup, Studio multiplies the parent and child local matrices and factors the result back into these fields. This preserves a rotated child inside a nonuniformly scaled parent. The same calculation handles world-axis resizing. Geometry and paint coordinates stay local.
 
 ## Reuse the pieces
 
 The [model](../examples/studio/model.js) has no DOM or Canvas dependency.
-A figure stores a local shape, a world position in a flat scene and a color.
+A figure stores local geometry, a transform and appearance. It can share
+immutable shapes between copies. Each editable path is cloned independently.
 A line keeps signed extents so drawing left or up preserves its slope.
 The hit tester works in local coordinates and converts screen tolerance by
-zoom. The marquee selects by intersecting object bounds. A multi-selection
-lasts until selection changes and creates no permanent group.
+zoom. The marquee selects by intersecting object bounds. A temporary selection
+becomes a Group node only through the explicit Group command.
 
 The [MoveTool](editing.md#move-tool) factory reads the selection after press.
 Each translation applies total displacement to transaction snapshots. A return
@@ -84,7 +196,7 @@ The upper one shows selection and shape previews. Both receive one view per
 frame, with logical coordinates independent of display density. The grid uses
 camera pan modulo a zoom-dependent spacing, so its cost is independent of the
 distance traveled. The drawing is unbounded, but rendering and picking still
-visit objects in a flat scene.
+traverse the same hierarchy. Group nodes contribute transforms and have no drawing code.
 
 To embed the example in this repository, load the gallery stylesheet and
 import map, then mount it inside an empty element.
@@ -112,7 +224,7 @@ share [vertexEdit](../examples/vertex-edit.js). It snapshots affected vertices
 once per gesture, applies local offsets and records the final patch. Studio
 converts through the inverse world transform after scaling. Control points
 outside the painted curve do not enlarge its frame. Cubic extrema and the
-stroke width determine path bounds.
+stroke width determine visual bounds. Selection uses geometry bounds.
 
 [Selection transforms](../examples/studio/transform.js) use TransformGizmo,
 scaleFromDrag and one SnapResolver per gesture. The scene and overlay share
@@ -124,12 +236,13 @@ stamp adds a circle on release. The editor supplies its button and shortcut.
 ```js
 import { mountStudio } from './examples/studio/editor.js'
 import { Figure } from './examples/studio/model.js'
+import { EllipseGeometry } from 'palka/shapes'
 
 function stamp({add, color}) {
   return {
     name: 'stamp', label: 'Stamp', shortcut: 's', cursor: 'crosshair',
     pointerup({worldX, worldY}) {
-      add(new Figure('ellipse', color(), worldX - 12, worldY - 12, 24, 24))
+      add(new Figure(new EllipseGeometry(24, 24), color(), worldX - 12, worldY - 12))
     }
   }
 }
@@ -139,10 +252,17 @@ const dispose = mountStudio(document.querySelector('#editor'), {extensions:[stam
 
 - Return a fresh tool per editor with a unique name. Optional shortcuts are
   single letters. Studio rejects collisions. A tool can expose a short `hint`.
-- The factory receives `scene`, `selection`, `view`, `pipeline`, `history`,
-  `add(figure)`, `remove()`, `change(fn)`, `color()` and `refresh()`.
+- The factory receives `scene`, `selection`, `view`, `pipeline`, `paints`, `assets`, `history`,
+  `add(figure)`, `remove()`, `group()`, `ungroup()`, `rotate(radians)`, `change(fn)`, `color()` and `refresh()`.
+  Selection can contain Figure and Group nodes. Use `figures(selection.items)` from the Studio model for leaf-only operations.
+  Register decoded images or canvases in `assets`. Changes invalidate the
+  scene. Pass an ImagePaint or PatternPaint to `new Figure(geometry, paint)`
+  or set it on individual fills and strokes. Studio disposes its own store.
+  Register custom [Canvas paint adapters](paint.md#canvas-paint-registry)
+  on `paints` and call the returned release function in the extension's
+  `dispose()`. Studio uses this instance for both the scene and tool preview.
   For a new object type, extend Figure, define local bounds and register a
-  renderer and hit tester as Pen does. Override `clone()` to preserve custom geometry and allocate an independent node. Use history for document changes.
+  renderer and hit tester when needed. Override `clone()` to preserve custom geometry and allocate an independent node. Use history for document changes.
 - Optional `pointerdown`, `pointerdrag`, `pointerup` and `pointermove` receive
   normalized input including a world-space `pointer` and logical screen
   coordinates. Return true from `keydown(event)` to consume an idle shortcut.
