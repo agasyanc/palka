@@ -145,19 +145,26 @@ test('CanvasPaint uses pixel dimensions, invalidates a touched tile and honors b
     result.push(draw(tile,line))
     assets.remove('tile')
     result.push(draw(tile,line))
+    // Different CSS and intrinsic sizes expose an incorrect width/height lookup.
+    // Probe opaque interiors, independent of platform-specific edge filtering.
+    const fixture = document.createElement('canvas')
+    fixture.width = 20
+    fixture.height = 10
+    const pixels = fixture.getContext('2d')
+    pixels.fillStyle = 'red'
+    pixels.fillRect(0,0,10,10)
+    pixels.fillStyle = 'blue'
+    pixels.fillRect(10,0,10,10)
     const png = new Image(1,1)
-    png.src = './docs/assets/palka-light.png'
+    png.src = fixture.toDataURL()
     await png.decode()
+    const samples = [[10,5],[10,30],[70,50],[70,75]]
     assets.register('tile',png)
-    const bitmap = await createImageBitmap(png)
-    draw(image,line)
-    const pixels = ctx.getImageData(0,0,80,80).data
-    assets.register('tile',bitmap,b=>b.close())
-    draw(image,line)
-    const decoded = ctx.getImageData(0,0,80,80).data
-    result.push(pixels.some(v=>v>0) && pixels.every((v,i)=>v===decoded[i]))
+    result.push(draw(image,samples))
+    assets.register('tile',await createImageBitmap(png),b=>b.close())
+    result.push(draw(image,samples))
     assets.dispose()
     return result
   })
-  assert.deepEqual(probe,['missing','rbrb','.rb.','rb..','rbrb','br','rb','gggg','missing',true])
+  assert.deepEqual(probe,['missing','rbrb','.rb.','rb..','rbrb','br','rb','gggg','missing','.rb.','.rb.'])
 })
