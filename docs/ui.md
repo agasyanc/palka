@@ -615,3 +615,50 @@ function unmount() {
 - **Cleanup.** Closing a standalone toast calls its optional `onClose` once.
   Destroying a toast or a region releases its resources without acknowledging
   messages or changing document state. Clear the store separately if needed.
+
+## Resizable controls
+
+Use a controlled separator from `palka/ui`. The host supplies integer dimensions and
+updates the committed value in onCommit. The preview callback runs on construction,
+render, drag and rollback. Call render() after external changes. Use cancel() before
+hiding the handle and destroy() before removing it.
+
+```js
+import { Splitter } from 'palka/ui'
+
+let width = 300
+const split = new Splitter({
+  label: 'Inspector width', orientation: 'vertical',
+  min: 180, max: () => Math.max(180, window.innerWidth / 2 | 0),
+  value: () => width, scale: () => -1, step: 4,
+  format: n => n + ' px',
+  onPreview: n => { inspector.style.width = n + 'px' },
+  onCommit: n => { width = n }
+})
+inspector.before(split.element)
+```
+
+Scale is signed units per pixel. Use a horizontal separator and a scale of
+100 divided by container height for percentages. Arrow keys move the handle,
+Shift multiplies the step by five, Home and End reach the limits. Escape,
+pointer cancellation, window blur and resize restore the model value.
+
+For custom handles, call `pointerDrag(handle, down, {move, commit, cancel})`
+from `palka/dom` on pointerdown. Commit receives the final pointerup event,
+which may arrive without a last move. The default waits for a queued release
+after capture loss. Choose `lostCapture: 'cancel'` to roll back immediately.
+Call the returned disposer to stop listening without invoking a callback.
+
+Use `dockHeight(top, bottom, left, right, overlays, gap)` from `palka/layout`
+for equal side panels. Each overlay has a screen rect with left, top, width
+and height. Mark central overlays with central set to true to ignore them
+when they fit between the inner dock edges.
+
+Add `.palka-compact` to a container for 14px type and 28px control heights.
+Add `.palka-overlay` to an overlay row to let clicks between its immediate
+children reach the canvas. Separators are passive unless styled otherwise.
+
+Pass `format: n => n.toFixed(2)` to NumberInput to round the displayed text.
+Editing uses the original value until the user enters a replacement.
+`camera.reveal(worldBounds, screenArea, {padding: 24})` pans only on reaching
+an edge and tracks the center along axes where the object cannot fit.

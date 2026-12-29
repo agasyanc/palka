@@ -168,3 +168,7 @@ button:disabled { opacity: .48; cursor: default }
 .pipelines canvas { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; background: #11152a }
 .pipelines input { margin: 6px 0 12px }
 .pipelines input[type=checkbox] { width: auto; margin: 0 }
+.studio .studio-stage { margin-bottom:0 }
+.studio .palka-splitter { height:20px; background:linear-gradient(#9691b1 0 0) center / 48px 4px no-repeat }
+.studio .palka-splitter:hover { background-image:linear-gradient(#503ab1 0 0) }
+.studio.palka-compact button:not([data-color]) { font-size:var(--palka-font-size); min-height:var(--palka-control-height); padding:4px 8px }

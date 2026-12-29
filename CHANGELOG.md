@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.0
+
+- Format NumberInput values while preserving precision for keyboard steps and scrubbing.
+- Resize panels with the accessible Splitter in palka/ui. Use pointerDrag in palka/dom for captured drags and dockHeight in palka/layout for floating controls.
+- Opt into compact controls and click-through toolbar gaps with .palka-compact and .palka-overlay.
+- Camera.reveal pans to world bounds without changing zoom. In Studio, drag the grip below the board or focus it and press arrow keys. Use [ and ] to bring objects into view.
+
+All existing subpaths and import maps remain valid. Numeric scrub gestures cancel on window resize and Escape.
+
 ## 1.5.0
 
 ### Upgrading from 1.4

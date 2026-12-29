@@ -1,3 +1,4 @@
+import { pointerDrag } from './pointer_drag.js'
 import { Control } from './control.js'
 import { NumberEdit, type NumberChange, type NumberValue } from 'palka/number'
 
@@ -203,6 +204,7 @@ export class Input extends Control<HTMLInputElement> {
 }
 
 export type NumberInputOptions = InputBase & {
+  format?: (value: number) => string
   value?: NumberValue
   relativeMinusWhenMixed?: boolean
   mixedLabel?: string
@@ -221,8 +223,7 @@ export class NumberInput extends Control<HTMLInputElement> {
   readonly input: Input
   readonly root: HTMLElement
   private readonly edit: NumberEdit
-  private readonly handle?: HTMLElement
-  private pointer?: number
+  private stopDrag?: () => void
   private initial = ''
   private readonly placeholder: string
 
@@ -285,29 +286,21 @@ export class NumberInput extends Control<HTMLInputElement> {
     input.element.addEventListener('blur', () => this.release(), events)
     const handle = options.scrub === true ? input.field?.prefix : options.scrub || undefined
     if (!handle) return
-    this.handle = handle
     handle.classList.add('palka-scrub')
     handle.addEventListener('pointerdown', event => {
-      if (this.disabled || this.element.readOnly || this.pointer !== undefined || event.button !== 0) return
+      if (this.disabled || this.element.readOnly || this.stopDrag || event.button !== 0) return
       event.preventDefault()
       this.focus()
-      handle.setPointerCapture(event.pointerId)
-      this.pointer = event.pointerId
+      this.stopDrag = pointerDrag(handle, event, {
+        lostCapture: 'cancel',
+        move: e => { if (e.movementX) this.step(e.movementX * this.increment(e)) },
+        commit: () => {
+          this.release()
+          this.input.commit()
+        },
+        cancel: () => this.cancel()
+      })
     }, events)
-    handle.addEventListener('pointermove', event => {
-      if (event.pointerId === this.pointer && event.movementX) this.step(event.movementX * this.increment(event))
-    }, events)
-    handle.addEventListener('pointerup', event => {
-      if (event.pointerId !== this.pointer) return
-      this.release()
-      this.input.commit()
-    }, events)
-    const cancel = (event: PointerEvent) => {
-      if (event.pointerId !== this.pointer) return
-      this.cancel()
-    }
-    handle.addEventListener('pointercancel', cancel, events)
-    handle.addEventListener('lostpointercapture', cancel, events)
   }
 
   private increment(event: MouseEvent | KeyboardEvent) {
@@ -317,14 +310,13 @@ export class NumberInput extends Control<HTMLInputElement> {
   }
 
   private release() {
-    const id = this.pointer
-    this.pointer = undefined
-    if (id !== undefined && this.handle?.hasPointerCapture(id)) this.handle.releasePointerCapture(id)
+    this.stopDrag?.()
+    this.stopDrag = undefined
   }
 
   private display() {
     const value = this.value
-    this.input.value = typeof value === 'number' ? String(value) : ''
+    this.input.value = typeof value === 'number' ? (this.options.format?.(value) ?? String(value)) : ''
     this.element.placeholder = value === 'mixed' ? this.options.mixedLabel ?? 'Mixed' : this.placeholder
   }
 

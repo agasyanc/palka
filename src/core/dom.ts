@@ -254,3 +254,4 @@ export class DomKeyboard {
 }
 
 export { DomCursor } from './dom_cursor.js'
+export * from './pointer_drag.js'

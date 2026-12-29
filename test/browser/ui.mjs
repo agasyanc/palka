@@ -1003,3 +1003,55 @@ test('DomCursor binds SVG locally, respects forced colors and restores inline st
   assert.equal(await css(), 'help')
   assert.equal(await page.evaluate(() => document.querySelector('svg').style.getPropertyPriority('cursor')), 'important')
 })
+
+test('compact formatted inputs retain precision across focus, steps and cancellation', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    document.body.className = 'palka-compact'
+    window.field = new ui.NumberInput({label:'Width', value:1.23456, format:n => n.toFixed(2)})
+    document.body.append(field.root)
+  })
+  const input = page.locator('.palka-input-control')
+  assert.equal((await page.locator('.palka-input').boundingBox()).height, 28)
+  assert.equal(await input.inputValue(), '1.23')
+  await input.focus()
+  await input.blur()
+  assert.equal(await page.evaluate(() => field.value), 1.23456)
+  await input.press('ArrowUp')
+  assert.equal(await input.inputValue(), '2.23')
+  await input.press('Enter')
+  assert.equal(await page.evaluate(() => field.value), 1.23456 + 1)
+  await input.fill('99')
+  await input.press('Escape')
+  assert.equal(await input.inputValue(), '2.23')
+})
+
+test('splitter handles fast releases, pointer cancellation, keys and teardown', async t => {
+  const page = await fieldsPage(t)
+  await page.evaluate(() => {
+    window.size = 50
+    window.log = []
+    window.split = new ui.Splitter({
+      label:'Height', orientation:'horizontal', min:20, max:()=>80, scale:()=>-1,
+      value:()=>size, onPreview:n=>window.preview=n, onCommit:n=>log.push(window.size=n)
+    })
+    document.body.append(split.element)
+    window.send = (name,y,target=split.element) => target.dispatchEvent(
+      new PointerEvent(name,{pointerId:72,clientY:y,pointerType:'touch',bubbles:true}))
+    send('pointerdown',50)
+    send('pointermove',60)
+    if (preview !== 40) throw Error('missing preview')
+    send('pointercancel',60)
+    if (preview !== 50) throw Error('missing rollback')
+    send('pointerdown',50)
+    send('lostpointercapture',50)
+    send('pointerup',65,document.body)
+  })
+  const handle = page.getByRole('separator')
+  await handle.press('Shift+ArrowUp')
+  await handle.press('End')
+  assert.equal(await handle.getAttribute('aria-valuenow'),'80')
+  await page.evaluate(() => split.destroy())
+  await handle.press('Home')
+  assert.deepEqual(await page.evaluate(() => log),[35,40,80])
+})

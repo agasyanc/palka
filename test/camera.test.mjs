@@ -80,3 +80,15 @@ test('Canvas and shader transforms agree at both corners and the center', () => 
   assert.throws(() => clipMatrix(matrix, 0, 256), RangeError)
   assert.throws(() => clipMatrix(matrix, 512, 256, new Float32Array(8)), RangeError)
 })
+
+test('reveal uses screen padding and follows oversized bounds without oscillation', () => {
+  const view = new Camera({zoom: 2})
+  const area = new Rectangle(20, 10, 100, 80)
+  const box = new Rectangle(70, 0, 5, 120)
+  view.reveal(box, area, {padding: 10})
+  assert.deepEqual(view.pan, new Point(-40, -40))
+  const pan = view.pan
+  view.reveal(box, area)
+  assert.equal(view.pan, pan)
+  assert.equal(view.zoom, 2)
+})

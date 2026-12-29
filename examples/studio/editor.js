@@ -12,7 +12,8 @@ import { DomClipboard } from 'palka/dom-clipboard'
 import { StudioClipboard } from './clipboard.js'
 import { DomInput, observeSurface } from 'palka/dom'
 import { FrameScheduler } from 'palka/frame'
-import { Point } from 'palka/geometry'
+import { Splitter } from 'palka/ui'
+import { Point, Rectangle } from 'palka/geometry'
 import { RenderLayers } from 'palka/rendering'
 import { Renderer } from 'palka/scene'
 import { Tools } from 'palka/tools'
@@ -97,7 +98,7 @@ export function mountStudio(host, {extensions = []} = {}) {
 
 function mountBoard(host,extensions,opened,replace) {
   const panel = document.createElement('section')
-  panel.className = 'studio'
+  panel.className = 'studio palka-compact'
   panel.setAttribute('aria-label','Studio drawing editor')
   panel.innerHTML = `
     <div class="studio-row">
@@ -143,6 +144,19 @@ function mountBoard(host,extensions,opened,replace) {
     </details>`
   host.append(panel)
   const [canvas,overlay] = panel.querySelectorAll('canvas')
+  const stage = canvas.parentElement
+  let height
+  const splitter = new Splitter({
+    label: 'Drawing board height', orientation: 'horizontal',
+    min: 240, max: () => Math.max(560, window.innerHeight), step: 10,
+    value: () => height ?? Math.round(Math.max(340,Math.min(560,window.innerHeight * .52))),
+    format: n => n + ' px',
+    onPreview: n => { stage.style.height = n + 'px' },
+    onCommit: n => { height = n }
+  })
+  stage.after(splitter.element)
+  const resize = () => splitter.render()
+  window.addEventListener('resize',resize)
   const art = new CanvasSurface(canvas.getContext('2d'))
   const guides = new CanvasSurface(overlay.getContext('2d'))
   const paths = new CanvasPathCache(g => g.geometryVersion ?? 0)
@@ -466,7 +480,11 @@ function mountBoard(host,extensions,opened,replace) {
       const i = nodes.indexOf(selection.items.at(-1))
       tools.activate('move')
       const next = key === ']' ? i+1 : (i < 0 ? -1 : i-1)
-      if (nodes.length) selection.select(nodes[(next+nodes.length)%nodes.length],e.shiftKey)
+      if (nodes.length) {
+        const node = nodes[(next+nodes.length)%nodes.length]
+        selection.select(node,e.shiftKey)
+        if (node.world_bbox) camera.reveal(node.world_bbox,new Rectangle(0,0,view.width,view.height))
+      }
     } else if (Object.hasOwn(arrows,e.key)) {
       const delta = new Point(...arrows[e.key])
       if (tools.active === hand) camera.panBy(delta.multiply(-48))
@@ -514,6 +532,8 @@ function mountBoard(host,extensions,opened,replace) {
     bridge.destroy()
     input.dispose()
     endHand()
+    window.removeEventListener('resize',resize)
+    splitter.destroy()
     stopSize()
     stopView()
     stopScene()

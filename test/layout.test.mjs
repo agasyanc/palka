@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PanelRegistry, availableArea } from 'palka/layout'
+import { PanelRegistry, availableArea, dockHeight } from 'palka/layout'
 
 test('panels own their state and can change outside the registry', () => {
   const panels = new PanelRegistry()
@@ -54,4 +54,11 @@ test('empty and offscreen panels reserve nothing, conflicts never produce negati
     reserve('left', 0, 0, 600, 300), reserve('right', 500, 10, 400, 600),
     reserve('top', 20, 0, 800, 1000)
   ]), { left: 600, top: 610, width: 0, height: 0 })
+})
+
+test('docks reserve space only for overlapping central controls and corner tools', () => {
+  const corner = {rect: {top: 500, left: 0, width: 30, height: 30}}
+  const center = {central: true, rect: {top: 400, left: 210, width: 300, height: 100}}
+  assert.equal(dockHeight(10, 600, 200, 520, [center, corner], 4), 482)
+  assert.equal(dockHeight(10, 600, 210, 520, [center, corner], 4), 382)
 })

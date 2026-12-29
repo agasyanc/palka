@@ -63,3 +63,15 @@ export function availableArea(frame: ScreenArea, reservations: Iterable<EdgeRese
 
 export { resolvePlacement, type PanelLength, type PanelPlacement, type PlacementOptions } from './panel_placement.js'
 export * from './panel_layout.js'
+
+/** Shared height for side docks. Central overlays can fit between their inner edges. */
+export function dockHeight(top: number, bottom: number, left: number, right: number,
+  overlays: Iterable<{ rect: ScreenArea; central?: boolean }>, gap = 0): number {
+  let limit = bottom
+  for (const { rect, central } of overlays) {
+    if (rect.height <= 0) continue
+    if (central && rect.left >= left + gap && rect.left + rect.width <= right - gap) continue
+    limit = Math.min(limit, rect.top)
+  }
+  return Math.max(0, limit - top - 2 * gap)
+}

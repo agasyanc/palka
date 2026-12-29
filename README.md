@@ -37,9 +37,11 @@ unchanged in an npm app, install with an alias instead:
 npm install palka@npm:@agasyanc/palka
 ```
 
-For offline use, download `palka-1.5.0.tgz` from [GitHub releases](https://github.com/agasyanc/palka/releases).
+For offline use, download `palka-1.6.0.tgz` from [GitHub releases](https://github.com/agasyanc/palka/releases).
 The archive uses the short name too.
 Both distributions include 49 ES modules and an optional stylesheet.
+
+See the [1.6 release notes](CHANGELOG.md#160) and [resizable controls](docs/ui.md#resizable-controls).
 
 Upgrading from 1.4? See the [1.5 release notes](CHANGELOG.md#150) for the new optional modules.
 

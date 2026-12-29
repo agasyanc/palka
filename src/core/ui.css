@@ -284,3 +284,27 @@
   }
   :where(.palka-toast :focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
 }
+
+@layer palka {
+  :where(.palka-compact) {
+    --palka-font-size: 14px;
+    --palka-control-height: 28px;
+    --palka-gap: 4px;
+    --palka-padding: 6px;
+    --palka-radius: 6px;
+    font-size: var(--palka-font-size);
+  }
+  :where(.palka-compact :is(.palka-button, .palka-input, .palka-select, .palka-tab, .palka-color input, .palka-range)) {
+    box-sizing: border-box;
+    min-inline-size: var(--palka-control-height);
+    min-block-size: var(--palka-control-height);
+    font-size: var(--palka-font-size);
+  }
+  :where(.palka-compact [data-palka-toolbar]) { flex-wrap: wrap; }
+  :where(.palka-overlay) { pointer-events: none; }
+  :where(.palka-overlay > :not([role=separator])) { pointer-events: auto; }
+  :where(.palka-splitter) { touch-action: none; user-select: none; align-self: stretch; }
+  :where(.palka-splitter[aria-orientation=horizontal]) { height: 10px; cursor: row-resize; }
+  :where(.palka-splitter[aria-orientation=vertical]) { width: 10px; cursor: col-resize; }
+  :where(.palka-splitter):focus-visible { outline: 2px solid var(--palka-focus, Highlight); }
+}

@@ -83,6 +83,25 @@ export class Camera extends Watcher {
     this.set(zoom, new Point(screen.x - world.x * zoom, screen.y - world.y * zoom))
   }
 
+  /** Reveal world bounds inside a local screen area, keeping the current zoom. */
+  reveal(bounds: Rectangle, area: Rectangle, { padding = 24 } = {}): void {
+    const delta = (start: number, length: number, low: number, span: number) => {
+      if (span <= 0) return 0
+      if (length >= span) {
+        start += length / 2
+        length = 0
+      }
+      const pad = Math.max(0, Math.min(padding, (span - length) / 2))
+      if (start <= low) return low + pad - start
+      if (start + length >= low + span) return low + span - pad - start - length
+      return 0
+    }
+    const start = this.toScreen(bounds.x, bounds.y)
+    const dx = delta(start.x, bounds.width * this.zoom, area.x, area.width)
+    const dy = delta(start.y, bounds.height * this.zoom, area.y, area.height)
+    if (dx || dy) this.panBy(new Point(dx, dy))
+  }
+
   fit(bounds: Rectangle, area: Rectangle, { padding = 0, maxZoom = this.maxZoom } = {}): void {
     if (area.width <= 0 || area.height <= 0) return
     const width = Math.max(1, area.width - 2 * padding)
